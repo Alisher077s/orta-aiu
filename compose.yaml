@@ -1,0 +1,22 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:5173:5173"
+    environment:
+      ORTA_DOCKER: "1"
+    volumes:
+      - orta_state:/app/.wrangler/state
+      - orta_runtime:/app/.sites-runtime
+      - type: bind
+        source: ./.dev.vars
+        target: /app/.dev.vars
+        read_only: true
+        bind:
+          create_host_path: false
+      - ./backups:/app/backups
+    init: true
+
+volumes:
+  orta_state:
+  orta_runtime:
