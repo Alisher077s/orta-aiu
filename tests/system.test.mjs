@@ -251,3 +251,85 @@ test('PWA worker never caches API or private navigation responses',async()=>{con
 
 test('Kazakh dates do not depend on browser kk locale support',()=>{assert.equal(campusDate('2026-11-05T18:00:00Z','kk',{year:true,time:true}),'5 қараша 2026, 23:00');assert.equal(campusDate('2026-12-04','kk',{year:true}),'4 желтоқсан 2026');assert.equal(campusDate('invalid','kk'),'—')});
 test('Board search finds uppercase Kazakh headline and rejects invalid end date',async()=>{const f=fixture(),s=new SocialService(f.r);await s.saveBoard(f.user('a'),{kind:'announcement',title:'Campus announcement',body:'News for everyone in the campus.',source_url:'',status:'published',title_kk:'ШЫҒАРМАШЫЛЫҚ КЕШ',body_kk:'Студенттерге арналған жаңа хабарландыру.'});assert.equal((await s.board(null,new URLSearchParams('q=шығармашылық'))).items.length,1);await assert.rejects(()=>s.saveBoard(f.user('a'),{kind:'event',title:'Campus event',body:'A new event for our campus community.',source_url:'',status:'published',starts:new Date(Date.now()+86400000).toISOString(),ends:'not-a-date'}),/дата/)});
+
+test('Claude assistant sends bounded server-only requests with published context', async () => {
+  const f = fixture();
+  const social = new SocialService(f.r);
+
+  await social.saveBoard(f.user('a'), {
+    ...eventData,
+    title: 'Quantum campus hackathon',
+  });
+
+  let request;
+
+  const service = new AssistantService(
+    f.r,
+    {
+      ANTHROPIC_API_KEY: 'fixture-key',
+      ANTHROPIC_MODEL: 'fixture-model',
+    },
+    async (url, options) => {
+      request = {
+        url,
+        options,
+        body: JSON.parse(options.body),
+      };
+
+      return Response.json({
+        content: [
+          {
+            type: 'text',
+            text: 'Claude answer',
+          },
+        ],
+        stop_reason: 'end_turn',
+      });
+    }
+  );
+
+  const result = await service.ask({
+    question: 'Quantum',
+    mode: 'find',
+    lang: 'ru',
+  });
+
+  assert.equal(result.answer, 'Claude answer');
+  assert.equal(result.provider, 'claude');
+  assert.equal(request.url, 'https://api.anthropic.com/v1/messages');
+  assert.equal(request.options.headers.Authorization, 'Bearer fixture-key');
+  assert.equal(request.body.model, 'fixture-model');
+  assert.equal(request.body.max_tokens, 1600);
+
+  assert.ok(
+    request.body.messages[0].content.includes('Quantum campus hackathon')
+  );
+
+  assert.ok(
+    !request.body.messages[0].content.includes('@test.invalid')
+  );
+});
+
+test('Claude assistant reports rate limiting and does not expose provider errors', async () => {
+  const f = fixture();
+
+  const service = new AssistantService(
+    f.r,
+    {
+      ANTHROPIC_API_KEY: 'fixture-key',
+      ANTHROPIC_MODEL: 'fixture-model',
+    },
+    async () => new Response('private provider error', {
+      status: 429,
+    })
+  );
+
+  await assert.rejects(
+    () => service.ask({
+      question: 'Quantum',
+      mode: 'find',
+    }),
+    error => error.status === 503 &&
+      !error.message.includes('private')
+  );
+});
