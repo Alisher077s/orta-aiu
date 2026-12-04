@@ -1,0 +1,233 @@
+import { Repository, type Row } from './repository';
+import { assert } from './security';
+
+export function dashboardPeriod(value: string | null): number {
+  if (value === null) return 30;
+
+  const period = Number(value);
+
+  assert(
+    [7, 30, 90].includes(period),
+    'Выбери 7, 30 или 90 дней'
+  );
+
+  return period;
+}
+
+function daysInPeriod(period: number, now: Date) {
+  const end = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate()
+  );
+
+  const day = 86400000;
+
+  const days = Array.from({ length: period }, (_, index) =>
+    new Date(end - (period - 1 - index) * day)
+      .toISOString()
+      .slice(0, 10)
+  );
+
+  return {
+    days,
+    from: days[0],
+    to: new Date(end + day).toISOString().slice(0, 10),
+  };
+}
+
+function number(row: Row | null, key: string) {
+  return Number(row?.[key] ?? 0);
+}
+
+function series(
+  days: string[],
+  records: Row[],
+  field = 'total'
+) {
+  const byDay = new Map(
+    records.map(row => [row.day, number(row, field)])
+  );
+
+  return days.map(day => byDay.get(day) ?? 0);
+}
+
+export class DashboardService {
+  constructor(private r: Repository) {}
+
+  async student(user: Row, period: number, now = new Date()) {
+    assert(
+      user.status === 'approved' && !user.suspended,
+      'Требуется подтверждённый аккаунт',
+      403
+    );
+
+    const { days, from, to } = daysInPeriod(period, now);
+
+    const [counts, xp, posts, tasks, meetings] =
+      await Promise.all([
+        this.r.one(
+          `SELECT
+            (SELECT count(*) FROM members m
+             JOIN projects p ON p.id=m.project_id
+             WHERE m.user_id=? AND p.status!='hidden') AS projects,
+
+            (SELECT count(*) FROM project_tasks t
+             JOIN members m ON m.project_id=t.project_id
+             JOIN projects p ON p.id=t.project_id
+             WHERE t.assignee_id=? AND m.user_id=?
+             AND p.status!='hidden' AND t.status!='done') AS tasks,
+
+            (SELECT count(*) FROM notifications
+             WHERE user_id=? AND read=0) AS unread,
+
+            (SELECT coalesce(sum(points),0)
+             FROM experience WHERE user_id=?) AS xp`,
+          [user.id, user.id, user.id, user.id, user.id]
+        ),
+
+        this.r.all(
+          `SELECT date(created_at) day, sum(points) total
+           FROM experience
+           WHERE user_id=? AND created_at>=? AND created_at<?
+           GROUP BY day`,
+          [user.id, from, to]
+        ),
+
+        this.r.all(
+          `SELECT date(created_at) day, count(*) total
+           FROM posts
+           WHERE author_id=? AND created_at>=? AND created_at<?
+           GROUP BY day`,
+          [user.id, from, to]
+        ),
+
+        this.r.all(
+          `SELECT t.id,t.title,t.status,t.due,t.project_id,
+                  p.title project_title
+           FROM project_tasks t
+           JOIN members m ON m.project_id=t.project_id
+           JOIN projects p ON p.id=t.project_id
+           WHERE t.assignee_id=? AND m.user_id=?
+           AND p.status!='hidden' AND t.status!='done'
+           ORDER BY t.due IS NULL,t.due,t.created_at
+           LIMIT 8`,
+          [user.id, user.id]
+        ),
+
+        this.r.all(
+          `SELECT m.id,o.title,m.starts,m.status
+           FROM meetings m
+           JOIN offers o ON o.id=m.offer_id
+           WHERE (m.host_id=? OR m.guest_id=?)
+           AND m.status IN ('pending','confirmed')
+           AND m.starts>=?
+           ORDER BY m.starts
+           LIMIT 5`,
+          [user.id, user.id, now.toISOString()]
+        ),
+      ]);
+
+    return {
+      kind: 'student',
+      period,
+      dates: days,
+      counts: {
+        projects: number(counts, 'projects'),
+        tasks: number(counts, 'tasks'),
+        unread: number(counts, 'unread'),
+        xp: number(counts, 'xp'),
+      },
+      activity: {
+        xp: series(days, xp),
+        posts: series(days, posts),
+      },
+      tasks,
+      meetings,
+    };
+  }
+
+  async admin(user: Row, period: number, now = new Date()) {
+    assert(
+      user.role === 'admin' &&
+      user.status === 'approved' &&
+      !user.suspended,
+      'Доступ только для администратора',
+      403
+    );
+
+    const { days, from, to } = daysInPeriod(period, now);
+
+    const [counts, registrations, posts, statuses, payments] =
+      await Promise.all([
+        this.r.one(
+          `SELECT
+            (SELECT count(*) FROM users
+             WHERE role='student' AND status='approved'
+             AND suspended=0) AS students,
+
+            (SELECT count(*) FROM users
+             WHERE role='student' AND status='pending'
+             AND suspended=0) AS pending,
+
+            (SELECT count(*) FROM projects
+             WHERE status='open') AS projects,
+
+            (SELECT count(*) FROM reports
+             WHERE status='open') AS reports`
+        ),
+
+        this.r.all(
+          `SELECT date(created_at) day,count(*) total
+           FROM users
+           WHERE role='student'
+           AND created_at>=? AND created_at<?
+           GROUP BY day`,
+          [from, to]
+        ),
+
+        this.r.all(
+          `SELECT date(created_at) day,count(*) total
+           FROM posts
+           WHERE created_at>=? AND created_at<?
+           GROUP BY day`,
+          [from, to]
+        ),
+
+        this.r.all(
+          `SELECT status,count(*) total
+           FROM users
+           WHERE role='student' AND suspended=0
+           GROUP BY status`
+        ),
+
+        this.r.all(
+          `SELECT status,count(*) total,
+                  coalesce(sum(amount),0) amount
+           FROM payments
+           WHERE mode='sandbox'
+           AND created_at>=? AND created_at<?
+           GROUP BY status`,
+          [from, to]
+        ),
+      ]);
+
+    return {
+      kind: 'admin',
+      period,
+      dates: days,
+      counts: {
+        students: number(counts, 'students'),
+        pending: number(counts, 'pending'),
+        projects: number(counts, 'projects'),
+        reports: number(counts, 'reports'),
+      },
+      activity: {
+        registrations: series(days, registrations),
+        posts: series(days, posts),
+      },
+      statuses,
+      payments,
+    };
+  }
+}
