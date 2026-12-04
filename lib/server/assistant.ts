@@ -17,7 +17,7 @@ export class AssistantService {
   constructor(
     public r: Repository,
     public config: AssistantConfig,
-    public send: typeof fetch = fetch,
+    public send: typeof fetch = fetch.bind(globalThis),
   ) {
     this.claude = new ClaudeClient(config, send);
   }

@@ -52,7 +52,7 @@ export function claudeText(response: ClaudeResponse): string {
 export class ClaudeClient {
   constructor(
     private config: ClaudeConfig,
-    private send: typeof fetch = fetch,
+    private send: typeof fetch = fetch.bind(globalThis),
   ) {}
 
   get configured() {
@@ -96,12 +96,23 @@ export class ClaudeClient {
           }),
         }
       );
-    } catch {
-      throw new AppError(
-        'Claude временно недоступен. Попробуй позже.',
-        502
-      );
-    }
+   } catch (error) {
+  const message = error instanceof Error
+    ? error.message
+    : 'Unknown error';
+
+  const key = this.config.ANTHROPIC_API_KEY;
+
+  console.error(
+    'claude.request.failed',
+    key ? message.replaceAll(key, '[hidden]') : message
+  );
+
+  throw new AppError(
+    'Claude временно недоступен. Попробуй позже.',
+    502
+  );
+}
 
     if (response.status === 429) {
       throw new AppError(
