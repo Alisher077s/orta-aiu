@@ -28,3 +28,7 @@ export {PortfolioService,TicketService,SwapService} from '../lib/server/growth';
 export {GithubService} from '../lib/server/github';
 
 export {campusDate} from '../lib/campus-date';
+export {
+  DashboardService,
+  dashboardPeriod
+} from '../lib/server/dashboard';

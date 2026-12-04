@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {build} from 'esbuild';
 const bundle=await build({entryPoints:['tests/exports.ts'],bundle:true,platform:'node',format:'esm',write:false});
-const {campusDate,CircleService,PortfolioService,TicketService,SwapService,GithubService,ChatService,WorkspaceService,HelpService,MatchingService,CalendarService,calendarICS,matchScore,ModerationService,RecoveryService,AssistantService,validDay,StudioService,PaymentService,detectMedia,validateMedia,Repository,AuthService,CommunityService,AdminService,AchievementService,SocialService,EmailService,ProfileService,boardSchema,hashPassword,verifyPassword,digest,sameOrigin,profile,project,offer,booking,credentials}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const {DashboardService,dashboardPeriod,campusDate,CircleService,PortfolioService,TicketService,SwapService,GithubService,ChatService,WorkspaceService,HelpService,MatchingService,CalendarService,calendarICS,matchScore,ModerationService,RecoveryService,AssistantService,validDay,StudioService,PaymentService,detectMedia,validateMedia,Repository,AuthService,CommunityService,AdminService,AchievementService,SocialService,EmailService,ProfileService,boardSchema,hashPassword,verifyPassword,digest,sameOrigin,profile,project,offer,booking,credentials}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const migration=readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort().map(f=>readFileSync('drizzle/'+f,'utf8')).join('\n');
 function adapter(db){
  return {
@@ -331,5 +331,64 @@ test('Claude assistant reports rate limiting and does not expose provider errors
     }),
     error => error.status === 503 &&
       !error.message.includes('private')
+  );
+});
+test('Dashboard periods are restricted to 7, 30 and 90 days', () => {
+  assert.equal(dashboardPeriod(null), 30);
+  assert.equal(dashboardPeriod('7'), 7);
+  assert.throws(() => dashboardPeriod('1000'));
+});
+
+test('Student dashboard only shows own assigned tasks and XP', async () => {
+  const f = await projectFixture();
+
+  f.db.prepare(
+    'INSERT INTO members(id,project_id,user_id) VALUES(?,?,?)'
+  ).run('member-test', f.project.id, 'b');
+
+  f.db.prepare(
+    'INSERT INTO project_tasks(id,project_id,title,assignee_id,created_by) VALUES(?,?,?,?,?)'
+  ).run('task-b', f.project.id, 'Assigned to B', 'b', 'a');
+
+  f.db.prepare(
+    'INSERT INTO project_tasks(id,project_id,title,assignee_id,created_by) VALUES(?,?,?,?,?)'
+  ).run('task-c', f.project.id, 'Assigned to C', 'c', 'a');
+
+  f.db.prepare(
+    'INSERT INTO experience(user_id,kind,source,points) VALUES(?,?,?,?)'
+  ).run('b', 'profile', 'dash-test', 10);
+
+  const dashboard = new DashboardService(f.r);
+  const result = await dashboard.student(f.user('b'), 7);
+
+  assert.equal(result.dates.length, 7);
+  assert.equal(result.counts.tasks, 1);
+  assert.equal(result.counts.xp, 10);
+  assert.equal(result.tasks[0].id, 'task-b');
+
+  assert.equal(
+    (await dashboard.student(f.user('c'), 7)).counts.tasks,
+    0
+  );
+
+  await assert.rejects(
+    () => dashboard.student(f.user('p'), 7),
+    error => error.status === 403
+  );
+});
+
+test('Admin analytics are available only to approved administrators', async () => {
+  const f = fixture();
+  const dashboard = new DashboardService(f.r);
+
+  const result = await dashboard.admin(f.user('a'), 30);
+
+  assert.equal(result.counts.students, 2);
+  assert.equal(result.counts.pending, 1);
+  assert.equal(result.activity.registrations.length, 30);
+
+  await assert.rejects(
+    () => dashboard.admin(f.user('b'), 30),
+    error => error.status === 403
   );
 });
