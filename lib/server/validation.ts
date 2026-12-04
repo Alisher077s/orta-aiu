@@ -1,0 +1,7 @@
+import { z } from 'zod';
+const text=(min:number,max:number)=>z.string().trim().min(min,`Минимум ${min} символов`).max(max,`Максимум ${max} символов`);
+export const credentials=z.object({email:z.string().trim().email('Укажи корректную почту').max(254).transform(s=>s.toLowerCase()),password:z.string().min(12,'Пароль: минимум 12 символов').max(128)});
+export const profile=z.object({name:text(2,80),program:text(2,120),course:z.coerce.number().int().min(1).max(6),group_name:text(2,30),bio:text(0,1000),skills:text(0,200),learning:text(0,200),portfolio:z.union([z.literal(''),z.string().url().max(300).refine(s=>s.startsWith('https://'),'Ссылка должна начинаться с https://')])});
+export const project=z.object({title:text(5,100),description:text(30,3000),category:z.enum(['Разработка','Дизайн','Исследования','Социальные проекты','Хакатоны']),skills:text(2,200),capacity:z.coerce.number().int().min(2).max(20),deadline:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(s=>new Date(s+'T23:59:59Z').getTime()>Date.now(),'Выбери будущую дату')});
+export const offer=z.object({title:text(5,100),description:text(20,2000),category:z.enum(['Программирование','Дизайн','Языки','Учёба']),level:z.enum(['Начальный','Средний','Продвинутый'])});
+export const booking=z.object({offer_id:text(1,80),starts:z.string().datetime().refine(s=>new Date(s).getTime()>Date.now()+3600000,'Встреча должна быть минимум через час'),location:text(3,200)});

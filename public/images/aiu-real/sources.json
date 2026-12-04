@@ -1,0 +1,239 @@
+{
+  "photos": [
+    {
+      "file": "/images/aiu-real/campus-main.webp",
+      "url": "https://api.studyinkz.kz/public-file/studyinkz-portals/companies/139/gallery/native_fad4d8e0-fc00-436a-8f68-bcfeecb588f4?width=1200&format=webp&quality=85",
+      "sourcePage": "https://studyinkz.kz/en/universities/astana-international-university-139",
+      "description": "Реальный фасад AIU",
+      "width": 1200,
+      "height": 783,
+      "kind": "photo",
+      "visuallyVerified": true,
+      "caption": {
+        "ru": "Корпус AIU",
+        "kk": "AIU оқу ғимараты"
+      },
+      "alt": {
+        "ru": "Фотография фасада корпуса Astana International University",
+        "kk": "Astana International University оқу ғимаратының фотосуреті"
+      },
+      "credit": "Study in Kazakhstan — AIU profile"
+    },
+    {
+      "file": "/images/aiu-real/students-outside.webp",
+      "url": "https://api.studyinkz.kz/public-file/studyinkz-portals/companies/139/gallery/native_ee961a4a-02c9-4eed-8843-38326c021de5?width=1200&format=webp&quality=85",
+      "sourcePage": "https://studyinkz.kz/en/universities/astana-international-university-139",
+      "description": "Студенты перед корпусом AIU",
+      "width": 1200,
+      "height": 800,
+      "kind": "photo",
+      "visuallyVerified": true,
+      "caption": {
+        "ru": "Встречаемся в кампусе",
+        "kk": "Кампуста кездесеміз"
+      },
+      "alt": {
+        "ru": "Студенты перед корпусом AIU",
+        "kk": "AIU ғимаратының алдындағы студенттер"
+      },
+      "credit": "Study in Kazakhstan — AIU profile"
+    },
+    {
+      "file": "/images/aiu-real/innovation-lab.webp",
+      "url": "https://api.studyinkz.kz/public-file/studyinkz-portals/companies/139/gallery/native_7b1c0c14-8dde-4bed-9708-f9fa1737157c?width=1200&format=webp&quality=85",
+      "sourcePage": "https://studyinkz.kz/en/universities/astana-international-university-139",
+      "description": "Рабочее пространство AIU",
+      "width": 1200,
+      "height": 800,
+      "kind": "photo",
+      "visuallyVerified": true,
+      "caption": {
+        "ru": "Пространство для идей",
+        "kk": "Идеяларға арналған кеңістік"
+      },
+      "alt": {
+        "ru": "Рабочее пространство AIU с компьютерами",
+        "kk": "AIU-дағы компьютерлермен жабдықталған жұмыс кеңістігі"
+      },
+      "credit": "Study in Kazakhstan — AIU profile"
+    },
+    {
+      "file": "/images/aiu-real/students-lecture.webp",
+      "url": "https://aiu.kz/media/education/high_school/gallery/2023/06/16/cp_264A5361.jpg",
+      "sourcePage": "https://aiu.kz/high-schools/9?lang=en",
+      "description": "Студенты в лекционном зале",
+      "width": 1600,
+      "height": 1067,
+      "kind": "photo",
+      "visuallyVerified": true,
+      "caption": {
+        "ru": "Учиться вместе",
+        "kk": "Бірге білім алу"
+      },
+      "alt": {
+        "ru": "Студенты в лекционном зале AIU",
+        "kk": "AIU дәрісханасындағы студенттер"
+      },
+      "credit": "Astana International University"
+    },
+    {
+      "file": "/images/aiu-real/student-achievements.webp",
+      "url": "https://aiu.kz/media/education/high_school/gallery/2023/05/18/cp_IMG20220603131007.jpg",
+      "sourcePage": "https://aiu.kz/high-schools/9?lang=en",
+      "description": "Студенческие достижения, группа в холле AIU",
+      "width": 1600,
+      "height": 902,
+      "kind": "photo",
+      "visuallyVerified": true,
+      "caption": {
+        "ru": "Достижения студентов",
+        "kk": "Студенттердің жетістіктері"
+      },
+      "alt": {
+        "ru": "Студенты с сертификатами в холле AIU",
+        "kk": "AIU фойесінде сертификат ұстаған студенттер"
+      },
+      "credit": "Astana International University"
+    },
+    {
+      "file": "/images/aiu-real/campus-community.webp",
+      "url": "https://aiu.kz/media/education/high_school/gallery/2024/02/28/cp_44.jpg",
+      "sourcePage": "https://aiu.kz/high-schools/9?lang=en",
+      "description": "Участники университетского мероприятия перед корпусом",
+      "width": 1280,
+      "height": 748,
+      "kind": "photo",
+      "visuallyVerified": true,
+      "caption": {
+        "ru": "Университетское сообщество",
+        "kk": "Университет қауымдастығы"
+      },
+      "alt": {
+        "ru": "Участники университетского мероприятия возле корпуса AIU",
+        "kk": "AIU ғимаратының жанындағы университет іс-шарасының қатысушылары"
+      },
+      "credit": "Astana International University"
+    },
+    {
+      "file": "/images/aiu-real/library-students.webp",
+      "url": "https://aiu.kz/landing/students/Academic_activities.webp",
+      "sourcePage": "https://aiu.kz/",
+      "description": "Студенты в библиотеке AIU",
+      "width": 1284,
+      "height": 1160,
+      "kind": "photo",
+      "visuallyVerified": true,
+      "caption": {
+        "ru": "Библиотека AIU",
+        "kk": "AIU кітапханасы"
+      },
+      "alt": {
+        "ru": "Студенты с книгами и ноутбуком в библиотеке AIU",
+        "kk": "AIU кітапханасында кітап оқып, ноутбукпен жұмыс істеп отырған студенттер"
+      },
+      "credit": "Astana International University"
+    },
+    {
+      "file": "/images/aiu-real/computer-lab.webp",
+      "url": "https://aiu.kz/landing/students/Career_and_Internship.webp",
+      "sourcePage": "https://aiu.kz/",
+      "description": "Компьютерный класс с официального сайта AIU",
+      "width": 1284,
+      "height": 1160,
+      "kind": "photo",
+      "visuallyVerified": true,
+      "caption": {
+        "ru": "Компьютерный класс",
+        "kk": "Компьютерлік сынып"
+      },
+      "alt": {
+        "ru": "Ряд компьютеров в учебном классе с официального сайта AIU",
+        "kk": "AIU ресми сайтындағы оқу сыныбындағы компьютерлер"
+      },
+      "credit": "Astana International University"
+    },
+    {
+      "file": "/images/aiu-real/student-life.webp",
+      "url": "https://aiu.kz/landing/students/Life_at_AIU.webp",
+      "sourcePage": "https://aiu.kz/",
+      "description": "Студенческое выступление Welcome Party",
+      "width": 2568,
+      "height": 1160,
+      "kind": "photo",
+      "visuallyVerified": true,
+      "caption": {
+        "ru": "Жизнь в AIU",
+        "kk": "AIU-дағы өмір"
+      },
+      "alt": {
+        "ru": "Танцевальное выступление студентов на Welcome Party в AIU",
+        "kk": "AIU Welcome Party кешіндегі студенттердің би өнері"
+      },
+      "credit": "Astana International University"
+    },
+    {
+      "file": "/images/aiu-real/graduation.webp",
+      "url": "https://api.studyinkz.kz/public-file/studyinkz-portals/companies/139/banner_image/native_a25eece5-90c1-44ab-a688-16f3d546cd44?width=1600&format=webp&quality=85",
+      "sourcePage": "https://studyinkz.kz/en/universities/astana-international-university-139",
+      "description": "Выпускники AIU на вручении дипломов",
+      "width": 984,
+      "height": 419,
+      "kind": "photo",
+      "visuallyVerified": true,
+      "caption": {
+        "ru": "Выпускники AIU",
+        "kk": "AIU түлектері"
+      },
+      "alt": {
+        "ru": "Выпускники AIU на вручении дипломов",
+        "kk": "Диплом тапсыру салтанатындағы AIU түлектері"
+      },
+      "credit": "Study in Kazakhstan — AIU profile"
+    }
+  ],
+  "video": {
+    "sourcePage": "https://old.aiu.kz/en/about/videos",
+    "url": "https://aiu.kz/media/videos/2022/03/04/aiu-final.mp4",
+    "year": 2022,
+    "bytes": 26329212,
+    "file": "/videos/aiu-2022.mp4",
+    "contentType": "video/mp4",
+    "caption": {
+      "ru": "Знакомство с AIU · архивное видео, 2022",
+      "kk": "AIU-мен танысу · мұрағаттық бейне, 2022"
+    },
+    "credit": "Astana International University",
+    "note": "Direct official MP4; not a YouTube download. Play only on explicit user interaction.",
+    "durationSeconds": 59.73
+  },
+  "youtube": {
+    "sourcePage": "https://aiu.kz/high-schools/9?lang=en",
+    "embed": "https://www.youtube.com/embed/jDaAVW74lmQ",
+    "title": "Высшая школа информационных технологий и инженерии",
+    "author": "AIU media",
+    "thumbnail": "https://i.ytimg.com/vi/jDaAVW74lmQ/hqdefault.jpg",
+    "posterFile": "/images/aiu-real/video-poster.jpg",
+    "caption": {
+      "ru": "Высшая школа информационных технологий и инженерии AIU",
+      "kk": "AIU Ақпараттық технологиялар және инженерия жоғары мектебі"
+    }
+  },
+  "checkedAt": "2026-11-05",
+  "excluded": [
+    {
+      "url": "https://aiu.kz/landing/university/Campus_1.webp",
+      "reason": "Architectural sketch, not a photograph"
+    },
+    {
+      "url": "https://aiu.kz/landing/university/Campus_2.webp",
+      "reason": "Architectural sketch, not a photograph"
+    }
+  ],
+  "video_delivery": {
+    "file": "/videos/aiu-2022.mp4",
+    "width": 1280,
+    "height": 720,
+    "encoding": "H.264/AAC, optimised for web",
+    "archive_year": 2022
+  }
+}

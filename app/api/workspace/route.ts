@@ -1,0 +1,19 @@
+import {env} from 'cloudflare:workers';
+import {Repository} from '@/lib/server/repository';
+import {AuthService} from '@/lib/server/auth';
+import {ChatService} from '@/lib/server/chat';
+import {WorkspaceService} from '@/lib/server/workspace';
+import {HelpService} from '@/lib/server/help';
+import {MatchingService,CalendarService,calendarICS} from '@/lib/server/discovery';
+import {ModerationService} from '@/lib/server/moderation';
+import {AssistantService} from '@/lib/server/assistant';
+import {RecoveryService} from '@/lib/server/recovery';
+import {AppError,assert,sameOrigin} from '@/lib/server/security';
+const json=(v:unknown,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
+export const dynamic='force-dynamic';
+async function handle(req:Request){try{const r=new Repository(env.DB!),auth=new AuthService(r),u=auth.approved(await auth.current(req)),chat=new ChatService(r),space=new WorkspaceService(r),help=new HelpService(r),match=new MatchingService(r),calendar=new CalendarService(r),moderation=new ModerationService(r),ai=new AssistantService(r,env as any);const p=new URL(req.url).searchParams,id=p.get('id')||'';
+ if(req.method==='GET'){switch(p.get('view')){case 'chats':return json(await chat.list(u));case 'chat':return json(await chat.detail(u,id,Number(p.get('before')||0)));case 'project':return json(await space.detail(u,id));case 'help':return json(await help.list(u,p));case 'help.detail':return json(await help.detail(u,id));case 'matches':return json(await match.find(u));case 'calendar':return json(await calendar.list(u));case 'calendar.ics':return new Response(calendarICS((await calendar.list(u)).items),{headers:{'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'attachment; filename="ORTA-calendar.ics"','Cache-Control':'no-store'}});case 'attendees':return json(await calendar.attendees(u,id));case 'moderation':return json(await moderation.list(u));case 'assistant':return json({configured:ai.configured});case 'integrations':auth.require(u,true);return json({email:new RecoveryService(r,env as any).configured,ai:ai.configured});default:throw new AppError('Раздел не найден',404)}}
+ sameOrigin(req);const raw=await req.text();assert(raw.length<=20000,'Запрос слишком большой',413);let b;try{b=JSON.parse(raw)}catch{throw new AppError('Неверный JSON')}assert(b&&typeof b==='object'&&!Array.isArray(b),'Неверный запрос');if(!['chat.read','calendar.consent'].includes(b.action))await auth.throttle('workspace:'+b.action+':'+u.id,b.action==='chat.send'?60:12,b.action==='chat.send'?60000:900000);
+ switch(b.action){case 'chat.open':return json(await chat.open(u,b));case 'chat.send':return json(await chat.send(u,b));case 'chat.read':return json(await chat.read(u,b));case 'chat.block':return json(await chat.block(u,b));case 'task.save':return json(await space.task(u,b));case 'project.role':return json(await space.role(u,b));case 'project.schedule':return json(await space.schedule(u,b));case 'help.create':return json(await help.create(u,b));case 'help.reply':return json(await help.reply(u,b));case 'help.choose':return json(await help.choose(u,b));case 'help.state':return json(await help.state(u,b));case 'preferences':return json(await match.preferences(u,b));case 'calendar.consent':return json(await calendar.consent(u,b));case 'report':return json(await moderation.report(u,b));case 'report.resolve':return json(await moderation.resolve(u,b));case 'trash.restore':return json(await moderation.restore(u,b.id));case 'assistant.ask':return json(await ai.ask(b));default:throw new AppError('Действие не найдено',404)}
+ }catch(e){if(e instanceof AppError)return json({error:e.message},e.status);console.error('workspace.request.failed',{type:e instanceof Error?e.name:'Unknown'});return json({error:'Не удалось выполнить действие'},500)}}
+export const GET=handle;export const POST=handle;

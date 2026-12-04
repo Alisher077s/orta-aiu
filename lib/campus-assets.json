@@ -1,0 +1,134 @@
+{
+  "photos": [
+    {
+      "file": "/images/aiu-real/campus-main.webp",
+      "sourcePage": "https://studyinkz.kz/en/universities/astana-international-university-139",
+      "alt": {
+        "ru": "Фотография фасада корпуса Astana International University",
+        "kk": "Astana International University оқу ғимаратының фотосуреті"
+      },
+      "caption": {
+        "ru": "Корпус AIU",
+        "kk": "AIU оқу ғимараты"
+      },
+      "credit": "Study in Kazakhstan — AIU profile"
+    },
+    {
+      "file": "/images/aiu-real/students-outside.webp",
+      "sourcePage": "https://studyinkz.kz/en/universities/astana-international-university-139",
+      "alt": {
+        "ru": "Студенты перед корпусом AIU",
+        "kk": "AIU ғимаратының алдындағы студенттер"
+      },
+      "caption": {
+        "ru": "Встречаемся в кампусе",
+        "kk": "Кампуста кездесеміз"
+      },
+      "credit": "Study in Kazakhstan — AIU profile"
+    },
+    {
+      "file": "/images/aiu-real/innovation-lab.webp",
+      "sourcePage": "https://studyinkz.kz/en/universities/astana-international-university-139",
+      "alt": {
+        "ru": "Рабочее пространство AIU с компьютерами",
+        "kk": "AIU-дағы компьютерлермен жабдықталған жұмыс кеңістігі"
+      },
+      "caption": {
+        "ru": "Пространство для идей",
+        "kk": "Идеяларға арналған кеңістік"
+      },
+      "credit": "Study in Kazakhstan — AIU profile"
+    },
+    {
+      "file": "/images/aiu-real/students-lecture.webp",
+      "sourcePage": "https://aiu.kz/high-schools/9?lang=en",
+      "alt": {
+        "ru": "Студенты в лекционном зале AIU",
+        "kk": "AIU дәрісханасындағы студенттер"
+      },
+      "caption": {
+        "ru": "Учиться вместе",
+        "kk": "Бірге білім алу"
+      },
+      "credit": "Astana International University"
+    },
+    {
+      "file": "/images/aiu-real/student-achievements.webp",
+      "sourcePage": "https://aiu.kz/high-schools/9?lang=en",
+      "alt": {
+        "ru": "Студенты с сертификатами в холле AIU",
+        "kk": "AIU фойесінде сертификат ұстаған студенттер"
+      },
+      "caption": {
+        "ru": "Достижения студентов",
+        "kk": "Студенттердің жетістіктері"
+      },
+      "credit": "Astana International University"
+    },
+    {
+      "file": "/images/aiu-real/campus-community.webp",
+      "sourcePage": "https://aiu.kz/high-schools/9?lang=en",
+      "alt": {
+        "ru": "Участники университетского мероприятия возле корпуса AIU",
+        "kk": "AIU ғимаратының жанындағы университет іс-шарасының қатысушылары"
+      },
+      "caption": {
+        "ru": "Университетское сообщество",
+        "kk": "Университет қауымдастығы"
+      },
+      "credit": "Astana International University"
+    },
+    {
+      "file": "/images/aiu-real/library-students.webp",
+      "sourcePage": "https://aiu.kz/",
+      "alt": {
+        "ru": "Студенты с книгами и ноутбуком в библиотеке AIU",
+        "kk": "AIU кітапханасында кітап оқып, ноутбукпен жұмыс істеп отырған студенттер"
+      },
+      "caption": {
+        "ru": "Библиотека AIU",
+        "kk": "AIU кітапханасы"
+      },
+      "credit": "Astana International University"
+    },
+    {
+      "file": "/images/aiu-real/computer-lab.webp",
+      "sourcePage": "https://aiu.kz/",
+      "alt": {
+        "ru": "Ряд компьютеров в учебном классе с официального сайта AIU",
+        "kk": "AIU ресми сайтындағы оқу сыныбындағы компьютерлер"
+      },
+      "caption": {
+        "ru": "Компьютерный класс",
+        "kk": "Компьютерлік сынып"
+      },
+      "credit": "Astana International University"
+    },
+    {
+      "file": "/images/aiu-real/student-life.webp",
+      "sourcePage": "https://aiu.kz/",
+      "alt": {
+        "ru": "Танцевальное выступление студентов на Welcome Party в AIU",
+        "kk": "AIU Welcome Party кешіндегі студенттердің би өнері"
+      },
+      "caption": {
+        "ru": "Жизнь в AIU",
+        "kk": "AIU-дағы өмір"
+      },
+      "credit": "Astana International University"
+    },
+    {
+      "file": "/images/aiu-real/graduation.webp",
+      "sourcePage": "https://studyinkz.kz/en/universities/astana-international-university-139",
+      "alt": {
+        "ru": "Выпускники AIU на вручении дипломов",
+        "kk": "Диплом тапсыру салтанатындағы AIU түлектері"
+      },
+      "caption": {
+        "ru": "Выпускники AIU",
+        "kk": "AIU түлектері"
+      },
+      "credit": "Study in Kazakhstan — AIU profile"
+    }
+  ]
+}

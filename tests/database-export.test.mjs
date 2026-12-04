@@ -1,0 +1,21 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync,readdirSync} from 'node:fs';
+import {build} from 'esbuild';
+const compiled=await build({entryPoints:['lib/server/database-export.ts'],bundle:true,platform:'node',format:'esm',write:false});
+const {exportDatabase}=await import('data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].text).toString('base64'));
+const migrations=readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort().map(f=>readFileSync('drizzle/'+f,'utf8')).join('\n');
+test('Full export restores every application table, binary/text values, indexes and XP triggers without changing source',async()=>{
+ const db=new DatabaseSync(':memory:');db.exec(migrations);
+ db.prepare('INSERT INTO users(id,email,name,password,avatar) VALUES(?,?,?,?,?)').run('test','test@example.com',"O'Brien Қазақ\n\0end",'hashed-password','data:image/jpeg;base64,'+'a'.repeat(10000));
+ db.exec('CREATE TABLE export_types(n INTEGER, b BLOB, empty TEXT, missing TEXT); INSERT INTO export_types VALUES(9223372036854775807,X\'00ff\',\'\',NULL)');
+ const before=db.prepare('SELECT * FROM users').all();
+ const r={all:async(sql)=>db.prepare(sql).all(),stmt:(sql,p)=>({sql,p}),db:{batch:async(stmts)=>{db.exec('BEGIN');try{const out=stmts.map(s=>({success:true,results:db.prepare(s.sql).all(...s.p)}));db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}}};
+ const sql=await exportDatabase(r);const copy=new DatabaseSync(':memory:');copy.exec(sql);
+ assert.deepEqual(copy.prepare('SELECT * FROM users').all(),before);
+ for(const {name}of db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name!='export_types'").all())assert.deepEqual(copy.prepare(`SELECT * FROM "${name}"`).all(),db.prepare(`SELECT * FROM "${name}"`).all(),name);
+ assert.deepEqual(copy.prepare("SELECT type,name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name").all(),db.prepare("SELECT type,name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name").all());
+ assert.equal(copy.prepare('SELECT CAST(n AS TEXT) n FROM export_types').get().n,'9223372036854775807');
+ assert.equal(copy.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.deepEqual(copy.prepare('PRAGMA foreign_key_check').all(),[]);assert.deepEqual(db.prepare('SELECT * FROM users').all(),before);db.close();copy.close();
+});

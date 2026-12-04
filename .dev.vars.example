@@ -1,0 +1,4 @@
+ORTA_SETUP_TOKEN=replace-with-a-long-random-secret
+# Optional real email delivery. Never commit real API keys.
+# RESEND_API_KEY=
+# ORTA_MAIL_FROM=ORTA <verify@your-verified-domain.example>
