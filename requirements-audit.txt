@@ -1,0 +1,3 @@
+# Local Lab 8 security auditing tools; no production dependency.
+pip-audit==2.10.1
+bandit==1.9.4
