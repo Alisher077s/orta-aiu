@@ -106,3 +106,7 @@ New services and routes:
 External services are optional and currently require configuration: `RESEND_API_KEY` and verified `ORTA_MAIL_FROM` for mail; `OPENAI_API_KEY` and `OPENAI_MODEL` for generation. Secrets must be configured server-side, then deployed. The admin “Жалобы и корзина → Подключения” panel shows configuration booleans, never key values. Provider adapters are tested with mocked responses; passing adapter tests does not prove live provider delivery.
 
 Validation adds integration coverage for unauthorized chat/media access, membership removal, blocking, duplicate sends, stale task edits, private helper responses, one-helper selection, attendance opt-in, calendar isolation, trash restoration, token reuse/expiry/session revocation and catalog/LLM adapter behavior. Laboratory reports and screenshots are intentionally not generated until requested.
+
+## Лабораторная работа №8
+
+Актуальная схема ORTA AIU после добавления трёх Claude-агентов, REST API, аналитики и изолированного окружения: [архитектура и матрица интеграционных рисков Lab 8](./lab8-architecture.md). Здесь приведены потоки данных, возможные отказы, границы интеграционного тестирования и связи с автоматизированными проверками.
