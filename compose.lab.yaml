@@ -1,0 +1,24 @@
+# Isolated, loopback-only environment for Laboratory 8.
+# Run with: docker compose -f compose.lab.yaml -p orta-lab8 up --build -d
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:5174:5173"
+    environment:
+      ORTA_DOCKER: "1"
+    volumes:
+      - lab_state:/app/.wrangler/state
+      - lab_runtime:/app/.sites-runtime
+      - type: bind
+        source: ./.dev.vars.lab
+        target: /app/.dev.vars
+        read_only: true
+        bind:
+          create_host_path: false
+      - ./.lab8/backups:/app/backups
+    init: true
+
+volumes:
+  lab_state:
+  lab_runtime:

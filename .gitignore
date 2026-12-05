@@ -57,3 +57,7 @@ backups/
 ORTA-full-*.sql
 *.key
 !.env.example
+# Test-only credentials and local Postman workspace
+/.lab8/
+/.postman/
+/postman/
