@@ -64,10 +64,10 @@ export class DashboardService {
 
     const { days, from, to } = daysInPeriod(period, now);
 
-    const [counts, xp, posts, tasks, meetings] =
-      await Promise.all([
-        this.r.one(
-          `SELECT
+    const [countRows, xp, posts, tasks, meetings] =
+      await this.r.readBatch([
+        {
+          sql: `SELECT
             (SELECT count(*) FROM members m
              JOIN projects p ON p.id=m.project_id
              WHERE m.user_id=? AND p.status!='hidden') AS projects,
@@ -83,27 +83,27 @@ export class DashboardService {
 
             (SELECT coalesce(sum(points),0)
              FROM experience WHERE user_id=?) AS xp`,
-          [user.id, user.id, user.id, user.id, user.id]
-        ),
+          params: [user.id, user.id, user.id, user.id, user.id],
+        },
 
-        this.r.all(
-          `SELECT date(created_at) day, sum(points) total
+        {
+          sql: `SELECT date(created_at) day, sum(points) total
            FROM experience
            WHERE user_id=? AND created_at>=? AND created_at<?
            GROUP BY day`,
-          [user.id, from, to]
-        ),
+          params: [user.id, from, to],
+        },
 
-        this.r.all(
-          `SELECT date(created_at) day, count(*) total
+        {
+          sql: `SELECT date(created_at) day, count(*) total
            FROM posts
            WHERE author_id=? AND created_at>=? AND created_at<?
            GROUP BY day`,
-          [user.id, from, to]
-        ),
+          params: [user.id, from, to],
+        },
 
-        this.r.all(
-          `SELECT t.id,t.title,t.status,t.due,t.project_id,
+        {
+          sql: `SELECT t.id,t.title,t.status,t.due,t.project_id,
                   p.title project_title
            FROM project_tasks t
            JOIN members m ON m.project_id=t.project_id
@@ -112,11 +112,11 @@ export class DashboardService {
            AND p.status!='hidden' AND t.status!='done'
            ORDER BY t.due IS NULL,t.due,t.created_at
            LIMIT 8`,
-          [user.id, user.id]
-        ),
+          params: [user.id, user.id],
+        },
 
-        this.r.all(
-          `SELECT m.id,o.title,m.starts,m.status
+        {
+          sql: `SELECT m.id,o.title,m.starts,m.status
            FROM meetings m
            JOIN offers o ON o.id=m.offer_id
            WHERE (m.host_id=? OR m.guest_id=?)
@@ -124,9 +124,10 @@ export class DashboardService {
            AND m.starts>=?
            ORDER BY m.starts
            LIMIT 5`,
-          [user.id, user.id, now.toISOString()]
-        ),
+          params: [user.id, user.id, now.toISOString()],
+        },
       ]);
+    const counts = countRows[0] ?? null;
 
     return {
       kind: 'student',
@@ -158,10 +159,10 @@ export class DashboardService {
 
     const { days, from, to } = daysInPeriod(period, now);
 
-    const [counts, registrations, posts, statuses, payments, aiRuns, aiUsage, aiAgents] =
-      await Promise.all([
-        this.r.one(
-          `SELECT
+    const [countRows, registrations, posts, statuses, payments, aiRuns, usageRows, aiAgents] =
+      await this.r.readBatch([
+        {
+          sql: `SELECT
             (SELECT count(*) FROM users
              WHERE role='student' AND status='approved'
              AND suspended=0) AS students,
@@ -174,52 +175,53 @@ export class DashboardService {
              WHERE status='open') AS projects,
 
             (SELECT count(*) FROM reports
-             WHERE status='open') AS reports`
-        ),
+             WHERE status='open') AS reports`,
+        },
 
-        this.r.all(
-          `SELECT date(created_at) day,count(*) total
+        {
+          sql: `SELECT date(created_at) day,count(*) total
            FROM users
            WHERE role='student'
            AND created_at>=? AND created_at<?
            GROUP BY day`,
-          [from, to]
-        ),
+          params: [from, to],
+        },
 
-        this.r.all(
-          `SELECT date(created_at) day,count(*) total
+        {
+          sql: `SELECT date(created_at) day,count(*) total
            FROM posts
            WHERE created_at>=? AND created_at<?
            GROUP BY day`,
-          [from, to]
-        ),
+          params: [from, to],
+        },
 
-        this.r.all(
-          `SELECT status,count(*) total
+        {
+          sql: `SELECT status,count(*) total
            FROM users
            WHERE role='student' AND suspended=0
-           GROUP BY status`
-        ),
+           GROUP BY status`,
+        },
 
-        this.r.all(
-          `SELECT status,count(*) total,
+        {
+          sql: `SELECT status,count(*) total,
                   coalesce(sum(amount),0) amount
            FROM payments
            WHERE mode='sandbox'
            AND created_at>=? AND created_at<?
            GROUP BY status`,
-          [from, to]
-        ),
-        this.r.all(
-          `SELECT date(created_at) day, count(*) total
+          params: [from, to],
+        },
+
+        {
+          sql: `SELECT date(created_at) day, count(*) total
            FROM ai_runs
            WHERE created_at>=? AND created_at<?
            GROUP BY day`,
-          [from, to]
-        ),
+          params: [from, to],
+        },
 
-        this.r.one(
-          `SELECT count(*) total,
+        {
+          sql: `SELECT count(*) total,
                   coalesce(sum(CASE WHEN status='error' THEN 1 ELSE 0 END),0) errors,
                   coalesce(sum(input_tokens),0) input_tokens,
                   coalesce(sum(output_tokens),0) output_tokens,
@@ -227,18 +229,20 @@ export class DashboardService {
                   coalesce(round(avg(duration_ms)),0) avg_duration_ms
            FROM ai_runs
            WHERE created_at>=? AND created_at<?`,
-          [from, to]
-        ),
+          params: [from, to],
+        },
 
-        this.r.all(
-          `SELECT agent, count(*) total,
+        {
+          sql: `SELECT agent, count(*) total,
                   coalesce(sum(CASE WHEN status='error' THEN 1 ELSE 0 END),0) errors
            FROM ai_runs
            WHERE created_at>=? AND created_at<?
            GROUP BY agent ORDER BY agent`,
-          [from, to]
-        ),
+          params: [from, to],
+        },
       ]);
+    const counts = countRows[0] ?? null;
+    const aiUsage = usageRows[0] ?? null;
 
     const total = number(aiUsage, 'total');
     const errors = number(aiUsage, 'errors');

@@ -8,18 +8,25 @@ import { project, offer, booking, profile } from './validation';
 export class CommunityService {
  constructor(public r:DataRepository){}
  async state(u:Row){
- const passport=await new AchievementService(this.r).passport(u.id);
+ const [passport,notifications]=await Promise.all([
+  new AchievementService(this.r).passport(u.id),
+  this.r.all('SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 60',[u.id]),
+ ]);
  const base={passport,user:u,demo:false,projects:[],people:[],offers:[],meetings:[],applications:[],members:[],notifications:[],reviews:[],posts:[]};
- const notifications=await this.r.all('SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 60',[u.id]);
  if(u.status!=='approved')return {...base,notifications};
- const [projects,people,offers,meetings,applications,members,reviews,posts]=await Promise.all([
- this.r.all(`SELECT p.*,u.name owner_name,(SELECT count(*) FROM members m WHERE m.project_id=p.id) member_count FROM projects p JOIN users u ON u.id=p.owner_id WHERE p.status<>'hidden' ORDER BY p.created_at DESC`),
- new ProfileService(this.r).search(new URLSearchParams()).then(s=>s.people),
- this.r.all("SELECT o.*,u.name owner_name,u.program,u.course FROM offers o JOIN users u ON u.id=o.owner_id WHERE o.status='open' AND u.suspended=0 ORDER BY o.created_at DESC"),
- this.r.all('SELECT m.*,o.title,h.name host_name,g.name guest_name FROM meetings m JOIN offers o ON o.id=m.offer_id JOIN users h ON h.id=m.host_id JOIN users g ON g.id=m.guest_id WHERE m.host_id=? OR m.guest_id=? ORDER BY starts',[u.id,u.id]),
- this.r.all('SELECT a.*,p.title,u.name applicant_name FROM applications a JOIN projects p ON p.id=a.project_id JOIN users u ON u.id=a.user_id WHERE a.user_id=? OR p.owner_id=?',[u.id,u.id]),
- this.r.all('SELECT m.*,u.name FROM members m JOIN users u ON u.id=m.user_id'),
- this.r.all('SELECT r.* FROM reviews r JOIN meetings m ON m.id=r.meeting_id WHERE m.host_id=? OR m.guest_id=?',[u.id,u.id]),new ProfileService(this.r).feed()]);
+ const profiles=new ProfileService(this.r);
+ const [[projects,offers,meetings,applications,members,reviews],people,posts]=await Promise.all([
+  this.r.readBatch([
+   {sql:`SELECT p.*,u.name owner_name,(SELECT count(*) FROM members m WHERE m.project_id=p.id) member_count FROM projects p JOIN users u ON u.id=p.owner_id WHERE p.status<>'hidden' ORDER BY p.created_at DESC`},
+   {sql:"SELECT o.*,u.name owner_name,u.program,u.course FROM offers o JOIN users u ON u.id=o.owner_id WHERE o.status='open' AND u.suspended=0 ORDER BY o.created_at DESC"},
+   {sql:'SELECT m.*,o.title,h.name host_name,g.name guest_name FROM meetings m JOIN offers o ON o.id=m.offer_id JOIN users h ON h.id=m.host_id JOIN users g ON g.id=m.guest_id WHERE m.host_id=? OR m.guest_id=? ORDER BY starts',params:[u.id,u.id]},
+   {sql:'SELECT a.*,p.title,u.name applicant_name FROM applications a JOIN projects p ON p.id=a.project_id JOIN users u ON u.id=a.user_id WHERE a.user_id=? OR p.owner_id=?',params:[u.id,u.id]},
+   {sql:'SELECT m.*,u.name FROM members m JOIN users u ON u.id=m.user_id'},
+   {sql:'SELECT r.* FROM reviews r JOIN meetings m ON m.id=r.meeting_id WHERE m.host_id=? OR m.guest_id=?',params:[u.id,u.id]},
+  ]),
+  profiles.search(new URLSearchParams()).then(result=>result.people),
+  profiles.feed(),
+ ]);
  return {...base,projects,people,offers,meetings,applications,members,notifications,reviews,posts};
  }
  async saveProfile(u:Row,b:Row){const p=profile.parse(b);await this.r.batch([{sql:"UPDATE users SET name=?,program=?,course=?,group_name=?,bio=?,skills=?,learning=?,portfolio=?,status=CASE WHEN role<>'admin' AND (status='rejected' OR name<>? OR program<>? OR group_name<>? OR course<>?) THEN 'pending' ELSE status END WHERE id=?",params:[p.name,p.program,p.course,p.group_name,p.bio,p.skills,p.learning,p.portfolio,p.name,p.program,p.group_name,p.course,u.id]},{sql:'UPDATE users SET search_text=? WHERE id=?',params:[[p.name,p.skills,p.bio,p.program].join(' ').normalize('NFKC').toLocaleLowerCase('ru'),u.id]},this.r.log(u.id,'profile.updated',u.id)]);return {message:'Анкета сохранена'}}

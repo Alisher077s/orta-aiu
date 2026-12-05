@@ -95,12 +95,14 @@ export async function handleProjectRequest(req: Request, repository: DataReposit
       const page = integerParam(query.get('page'), 1, 10000);
       const limit = integerParam(query.get('limit'), 20, 100);
       const access = accessParams(user);
-      const [items, count] = await Promise.all([
-        repository.all(`SELECT ${fields} FROM projects p WHERE ${visibility} ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?`,
-          [...access, limit, (page - 1) * limit]),
-        repository.one(`SELECT count(*) total FROM projects p WHERE ${visibility}`, access),
+      const [items, counts] = await repository.readBatch([
+        {
+          sql: `SELECT ${fields} FROM projects p WHERE ${visibility} ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?`,
+          params: [...access, limit, (page - 1) * limit],
+        },
+        { sql: `SELECT count(*) total FROM projects p WHERE ${visibility}`, params: access },
       ]);
-      return json({ items: items.map(projectDto), page, limit, total: Number(count?.total ?? 0) });
+      return json({ items: items.map(projectDto), page, limit, total: Number(counts[0]?.total ?? 0) });
     }
 
     sameOrigin(req);

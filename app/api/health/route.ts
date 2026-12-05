@@ -11,10 +11,9 @@ export async function GET() {
   };
   try {
     const repository = new Repository(env.DB!);
-    await Promise.all([
-      repository.one('SELECT 1 FROM users LIMIT 1'),
-      repository.one('SELECT 1 FROM ai_runs LIMIT 1'),
-    ]);
+    await repository.one(
+      'SELECT EXISTS(SELECT 1 FROM users) AS users_ready, EXISTS(SELECT 1 FROM ai_runs) AS ai_ready'
+    );
     return Response.json({ status: 'ok', database: 'ready' }, { headers });
   } catch {
     return Response.json(

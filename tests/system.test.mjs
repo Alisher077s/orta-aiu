@@ -13,9 +13,12 @@ function adapter(db){
   prepare(sql){ return {bind(...p){return {
    async first(){return db.prepare(sql).get(...p)||null},
    async all(){return {results:db.prepare(sql).all(...p)}},
-   async run(){const r=db.prepare(sql).run(...p);return {meta:{changes:Number(r.changes)}}}
+   run(){
+    if(/^\s*(SELECT|PRAGMA)\b/i.test(sql))return {success:true,results:db.prepare(sql).all(...p),meta:{changes:0}};
+    const r=db.prepare(sql).run(...p);return {success:true,results:[],meta:{changes:Number(r.changes)}}
+   }
   }}}},
-  async batch(stmts){db.exec('BEGIN IMMEDIATE');try{const result=[];for(const s of stmts)result.push(await s.run());db.exec('COMMIT');return result}catch(e){db.exec('ROLLBACK');throw e}}
+  async batch(stmts){db.exec('BEGIN IMMEDIATE');try{const result=[];for(const s of stmts)result.push(s.run());db.exec('COMMIT');return result}catch(e){db.exec('ROLLBACK');throw e}}
  }
 }
 function fixture(){const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');db.exec(migration);db.exec("DELETE FROM board WHERE id LIKE 'curated:%'");const r=new Repository(adapter(db));const community=new CommunityService(r),admin=new AdminService(r),auth=new AuthService(r);for(const [id,name,role,status]of [['a','Admin','admin','approved'],['b','Student B','student','approved'],['c','Student C','student','approved'],['p','Pending','student','pending']])db.prepare('INSERT INTO users(id,email,name,role,status,program,group_name) VALUES(?,?,?,?,?,?,?)').run(id,id+'@test.invalid',name,role,status,'ИС','ИС-23');const user=id=>db.prepare('SELECT * FROM users WHERE id=?').get(id);return {db,r,community,admin,auth,user}}
@@ -673,4 +676,36 @@ test('Health route proves database readiness and hides internal errors',async()=
   const failed=await healthRoute.GET();
   assert.equal(failed.status,503);
   assert.deepEqual(await failed.json(),{status:'unavailable',database:'unavailable'});
+});
+
+
+test('Dashboard and community read batches preserve results with fewer repository round trips',async()=>{
+  const f=fixture();
+  const sizes=[];
+  const original=f.r.readBatch.bind(f.r);
+  f.r.readBatch=async statements=>{sizes.push(statements.length);return original(statements)};
+  const dashboard=new DashboardService(f.r);
+  const student=await dashboard.student(f.user('b'),7);
+  assert.equal(student.kind,'student');
+  assert.equal(student.counts.tasks,0);
+  const admin=await dashboard.admin(f.user('a'),7);
+  assert.equal(admin.kind,'admin');
+  assert.equal(admin.counts.students,2);
+  await f.community.saveProject(f.user('b'),projectData);
+  const state=await f.community.state(f.user('b'));
+  assert.equal(state.projects.length,1);
+  assert.deepEqual(sizes,[5,8,6]);
+});
+
+test('Session reads select safe profile fields without fetching password or avatar payloads',async()=>{
+  const f=fixture();
+  const token=await f.auth.session('b');
+  const original=f.r.one.bind(f.r);
+  let statement='';
+  f.r.one=async(sql,params)=>{statement=sql;return original(sql,params)};
+  const user=await f.auth.current(new Request('https://orta.test',{headers:{cookie:'orta_session='+token}}));
+  assert.equal(user.id,'b');
+  assert.equal(user.email,'b@test.invalid');
+  assert.ok(!('password' in user)&&!('avatar' in user));
+  assert.doesNotMatch(statement,/u\.\*|u\.password\b|u\.avatar\b/);
 });
