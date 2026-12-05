@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {build} from 'esbuild';
 const bundle=await build({entryPoints:['tests/exports.ts'],bundle:true,platform:'node',format:'esm',write:false});
-const {DashboardService,dashboardPeriod,campusDate,CircleService,PortfolioService,TicketService,SwapService,GithubService,ChatService,WorkspaceService,HelpService,MatchingService,CalendarService,calendarICS,matchScore,ModerationService,RecoveryService,AssistantService,validDay,StudioService,PaymentService,detectMedia,validateMedia,Repository,AuthService,CommunityService,AdminService,AchievementService,SocialService,EmailService,ProfileService,boardSchema,hashPassword,verifyPassword,digest,sameOrigin,profile,project,offer,booking,credentials}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const {AgentService,DashboardService,dashboardPeriod,campusDate,CircleService,PortfolioService,TicketService,SwapService,GithubService,ChatService,WorkspaceService,HelpService,MatchingService,CalendarService,calendarICS,matchScore,ModerationService,RecoveryService,AssistantService,validDay,StudioService,PaymentService,detectMedia,validateMedia,Repository,AuthService,CommunityService,AdminService,AchievementService,SocialService,EmailService,ProfileService,boardSchema,hashPassword,verifyPassword,digest,sameOrigin,profile,project,offer,booking,credentials}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const migration=readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort().map(f=>readFileSync('drizzle/'+f,'utf8')).join('\n');
 function adapter(db){
  return {
@@ -391,4 +391,76 @@ test('Admin analytics are available only to approved administrators', async () =
     () => dashboard.admin(f.user('b'), 30),
     error => error.status === 403
   );
+});
+
+const agentConfig = { ANTHROPIC_API_KEY:'fake-key', ANTHROPIC_MODEL:'fixture-model' };
+
+test('Campus agent runs Claude tool cycle, returns actual sources, and logs metadata only', async () => {
+  const f = fixture();
+  const social = new SocialService(f.r);
+  await social.saveBoard(f.user('a'), {...eventData, title:'Quantum public workshop'});
+  await social.saveBoard(f.user('a'), {...eventData, title:'Quantum private draft', status:'draft'});
+  let round=0;
+  const service = new AgentService(f.r, agentConfig, async (_url, options) => {
+    const sent=JSON.parse(options.body);
+    assert.deepEqual(sent.tools.map(t=>t.name),['search_campus']);
+    if (++round===1) return Response.json({stop_reason:'tool_use',content:[{type:'tool_use',id:'tool-1',name:'search_campus',input:{query:'Quantum'}}],usage:{input_tokens:12,output_tokens:5}});
+    assert.equal(sent.messages[1].content[0].id,'tool-1');
+    const tool=sent.messages[2].content[0];
+    assert.equal(tool.tool_use_id,'tool-1');
+    assert.match(tool.content,/Quantum public workshop/);
+    assert.doesNotMatch(tool.content,/private draft|@test.invalid/);
+    return Response.json({stop_reason:'end_turn',content:[{type:'text',text:'Real campus answer'}],usage:{input_tokens:23,output_tokens:8}});
+  });
+  const result=await service.run(f.user('b'),{agent:'campus',question:'Quantum',lang:'ru'});
+  assert.equal(result.answer,'Real campus answer');
+  assert.equal(result.sources.length,1);
+  assert.deepEqual(result.tools,['search_campus']);
+  assert.equal(result.usage.inputTokens,35);
+  const run=f.db.prepare('SELECT * FROM ai_runs').get();
+  assert.equal(run.status,'success');
+  assert.equal(run.tool_calls,1);
+  assert.ok(!Object.hasOwn(run,'question') && !Object.hasOwn(run,'answer'));
+});
+
+test('Study agent requires permission and cannot read another student task', async () => {
+  const f=await projectFixture();
+  f.db.prepare('INSERT INTO members(id,project_id,user_id) VALUES(?,?,?)').run('agent-member',f.project.id,'b');
+  f.db.prepare('INSERT INTO project_tasks(id,project_id,title,assignee_id,created_by) VALUES(?,?,?,?,?)').run('agent-b',f.project.id,'Student B private task','b','a');
+  f.db.prepare('INSERT INTO project_tasks(id,project_id,title,assignee_id,created_by) VALUES(?,?,?,?,?)').run('agent-a',f.project.id,'Admin private task','a','a');
+  let round=0;
+  const service=new AgentService(f.r,agentConfig,async (_url,options)=>{
+    const sent=JSON.parse(options.body);
+    if (++round===1) return Response.json({stop_reason:'tool_use',content:[{type:'tool_use',id:'tool-2',name:'my_tasks',input:{}}]});
+    const result=sent.messages[2].content[0].content;
+    assert.match(result,/Student B private task/);
+    assert.doesNotMatch(result,/Admin private task|@test.invalid/);
+    return Response.json({stop_reason:'end_turn',content:[{type:'text',text:'Study plan'}]});
+  });
+  await assert.rejects(()=>service.run(f.user('b'),{agent:'study',question:'Plan my work'}));
+  assert.equal(round,0);
+  const result=await service.run(f.user('b'),{agent:'study',question:'Plan my work',allowPersonalContext:true});
+  assert.equal(result.sources[0].title,'Student B private task');
+});
+
+test('Project agent rejects unknown tools and bounds repeated calls', async () => {
+  const f=fixture();
+  let calls=0;
+  const service=new AgentService(f.r,agentConfig,async (_url,options)=>{
+    const sent=JSON.parse(options.body);
+    if (calls>0) assert.equal(sent.messages.at(-1).content[0].is_error,true);
+    calls++;
+    return Response.json({stop_reason:'tool_use',content:[{type:'tool_use',id:'unknown-'+calls,name:'delete_users',input:{}}]});
+  });
+  await assert.rejects(()=>service.run(f.user('b'),{agent:'projects',question:'Find project'}),err=>err.status===502);
+  assert.equal(calls,3);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM users').get().n,4);
+  assert.equal(f.db.prepare('SELECT status FROM ai_runs').get().status,'error');
+});
+
+test('AI agents require an approved user and configured provider', async () => {
+  const f=fixture();
+  const service=new AgentService(f.r,{},async()=>{throw Error('must not call provider')});
+  await assert.rejects(()=>service.run(f.user('p'),{agent:'campus',question:'Test'}),err=>err.status===403);
+  await assert.rejects(()=>service.run(f.user('b'),{agent:'campus',question:'Test'}),err=>err.status===503);
 });

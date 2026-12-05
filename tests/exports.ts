@@ -32,3 +32,5 @@ export {
   DashboardService,
   dashboardPeriod
 } from '../lib/server/dashboard';
+
+export { AgentService } from '../lib/server/ai/agent-service';
