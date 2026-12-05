@@ -1,9 +1,9 @@
-import {Repository,type Row} from './repository';
+import {type DataRepository,type Row} from './repository';
 import {assert} from './security';
 import {validateMedia} from './media';
 export const conversationAccess=`((c.kind='direct' AND EXISTS(SELECT 1 FROM conversation_members cm WHERE cm.conversation_id=c.id AND cm.user_id=?)) OR (c.kind='project' AND EXISTS(SELECT 1 FROM members m JOIN projects p ON p.id=m.project_id WHERE m.project_id=c.project_id AND m.user_id=? AND p.status<>'hidden')))`;
 export class ChatService {
- constructor(public r:Repository){}
+ constructor(public r:DataRepository){}
  async access(u:Row,id:string){const c=await this.r.one(`SELECT c.* FROM conversations c WHERE c.id=? AND ${conversationAccess}`,[id,u.id,u.id]);assert(c,'Нет доступа к переписке',403);return c}
  async blocked(a:string,b:string){return !!await this.r.one('SELECT 1 FROM user_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)',[a,b,b,a])}
  async open(u:Row,b:Row){let id=crypto.randomUUID();if(b.project_id){assert(await this.r.one("SELECT 1 FROM members m JOIN projects p ON p.id=m.project_id WHERE m.project_id=? AND m.user_id=? AND p.status<>'hidden'",[b.project_id,u.id]),'Чат доступен участникам проекта',403);await this.r.run("INSERT OR IGNORE INTO conversations(id,kind,project_id) VALUES(?,'project',?)",[id,b.project_id]);id=(await this.r.one('SELECT id FROM conversations WHERE project_id=?',[b.project_id]))!.id;await this.r.run('INSERT OR IGNORE INTO conversation_members(conversation_id,user_id) VALUES(?,?)',[id,u.id]);}

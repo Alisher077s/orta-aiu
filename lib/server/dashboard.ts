@@ -1,4 +1,4 @@
-import { Repository, type Row } from './repository';
+import { type DataRepository, type Row } from './repository';
 import { assert } from './security';
 
 export function dashboardPeriod(value: string | null): number {
@@ -53,7 +53,7 @@ function series(
 }
 
 export class DashboardService {
-  constructor(private r: Repository) {}
+  constructor(private r: DataRepository) {}
 
   async student(user: Row, period: number, now = new Date()) {
     assert(

@@ -1,6 +1,6 @@
 import {postTrashStatement} from './moderation';
 import {validateMedia} from './media';
-import { Repository, type Row } from './repository';
+import { type DataRepository, type Row } from './repository';
 import { assert } from './security';
 import { AchievementService } from './achievements';
 import { z } from 'zod';
@@ -18,7 +18,7 @@ export function validateAvatar(data:unknown){
  assert(found,'Некорректная фотография');return data;
 }
 export class ProfileService{
- constructor(public r:Repository){}
+ constructor(public r:DataRepository){}
  async search(params:URLSearchParams){
  const q=(params.get('q')||'').trim().normalize('NFKC').toLocaleLowerCase('ru');assert(q.length<=100,'Поисковый запрос слишком длинный');
  const course=params.get('course')||'';assert(!course||/^[1-6]$/.test(course),'Неверный курс');

@@ -1,8 +1,8 @@
-import {Repository,type Row} from './repository';
+import {type DataRepository,type Row} from './repository';
 import {WorkspaceService} from './workspace';
 import {assert,AppError} from './security';
 export class GithubService{
- constructor(public r:Repository,public fetcher:typeof fetch=fetch){}
+ constructor(public r:DataRepository,public fetcher:typeof fetch=fetch){}
  async read(u:Row,id:string,path=''){const project=await new WorkspaceService(this.r).access(u,id);let repo;try{const url=new URL(project.github_url);assert(url.protocol==='https:'&&url.hostname==='github.com'&&!url.username&&!url.password,'У проекта нет ссылки GitHub');repo=url.pathname.replace(/^\//,'').replace(/\/$/,'').replace(/\.git$/,'');assert(/^[\w.-]+\/[\w.-]+$/.test(repo),'Нужна ссылка на репозиторий')}catch{throw new AppError('Добавь в проект ссылку https://github.com/owner/repository')}
  assert(path.length<=300&&!path.split('/').some(p=>p==='.'||p==='..')&&!/[\\\x00-\x1f?#%]/.test(path),'Неверный путь');const key='github:'+repo+':'+path;const cached=await this.r.one('SELECT value FROM external_cache WHERE key=? AND expires>?',[key,Date.now()]);if(cached)return JSON.parse(cached.value);
  const request=async(endpoint:string)=>{const response=await this.fetcher('https://api.github.com/repos/'+repo+endpoint,{headers:{Accept:'application/vnd.github+json','User-Agent':'ORTA-AIU'},signal:AbortSignal.timeout(12000),redirect:'error'});assert(response.ok,response.status===404?'Репозиторий или файл не найден. Доступны только публичные репозитории.':response.status===403||response.status===429?'GitHub ограничил запросы. Попробуй позже.':'GitHub временно недоступен',502);const reader=response.body?.getReader();assert(reader,'Пустой ответ GitHub',502);const chunks:Uint8Array[]=[];let size=0;while(true){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>800000){await reader.cancel();throw new AppError('Файл слишком большой для просмотра',413)}chunks.push(part.value)}const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}return JSON.parse(new TextDecoder().decode(bytes))};

@@ -1,7 +1,7 @@
-import {Repository,type Row} from './repository';
+import {type DataRepository,type Row} from './repository';
 import {assert} from './security';
 export class AchievementService {
- constructor(public r:Repository){}
+ constructor(public r:DataRepository){}
  async passport(id:string){
  const entries=await this.r.all('SELECT id,kind,source,points,created_at FROM experience WHERE user_id=? ORDER BY id DESC',[id]);
  const total=entries.reduce((n,e)=>n+e.points,0);

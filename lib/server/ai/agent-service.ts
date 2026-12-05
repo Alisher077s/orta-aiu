@@ -1,4 +1,4 @@
-import { Repository, type Row } from '../repository';
+import { type DataRepository, type Row } from '../repository';
 import { AppError, assert } from '../security';
 import { agentTools, type AgentId, type AgentSource } from './agent-tools';
 import { ClaudeClient, claudeText, type ClaudeConfig, type ClaudeMessage, type ToolUse } from './claude';
@@ -16,7 +16,7 @@ function usageNumber(value: unknown) {
 export class AgentService {
   private client: ClaudeClient;
 
-  constructor(private repository: Repository, config: ClaudeConfig, send: typeof fetch = fetch.bind(globalThis)) {
+  constructor(private repository: DataRepository, config: ClaudeConfig, send: typeof fetch = fetch.bind(globalThis)) {
     this.client = new ClaudeClient(config, send);
   }
 

@@ -11,7 +11,7 @@ test('Full export restores every application table, binary/text values, indexes 
  db.prepare('INSERT INTO users(id,email,name,password,avatar) VALUES(?,?,?,?,?)').run('test','test@example.com',"O'Brien Қазақ\n\0end",'hashed-password','data:image/jpeg;base64,'+'a'.repeat(10000));
  db.exec('CREATE TABLE export_types(n INTEGER, b BLOB, empty TEXT, missing TEXT); INSERT INTO export_types VALUES(9223372036854775807,X\'00ff\',\'\',NULL)');
  const before=db.prepare('SELECT * FROM users').all();
- const r={all:async(sql)=>db.prepare(sql).all(),stmt:(sql,p)=>({sql,p}),db:{batch:async(stmts)=>{db.exec('BEGIN');try{const out=stmts.map(s=>({success:true,results:db.prepare(s.sql).all(...s.p)}));db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}}};
+ const r={all:async(sql)=>db.prepare(sql).all(),readBatch:async(stmts)=>{db.exec('BEGIN');try{const out=stmts.map(s=>db.prepare(s.sql).all(...s.params));db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}};
  const sql=await exportDatabase(r);const copy=new DatabaseSync(':memory:');copy.exec(sql);
  assert.deepEqual(copy.prepare('SELECT * FROM users').all(),before);
  for(const {name}of db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name!='export_types'").all())assert.deepEqual(copy.prepare(`SELECT * FROM "${name}"`).all(),db.prepare(`SELECT * FROM "${name}"`).all(),name);

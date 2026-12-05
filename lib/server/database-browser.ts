@@ -1,10 +1,10 @@
-import {Repository} from './repository';
+import {type DataRepository} from './repository';
 import {assert} from './security';
 const quote=(name:string)=>'"'+name.replaceAll('"','""')+'"';
 const privateFields=new Set(['password','token','avatar']);
 /** Read-only, bounded access. Identifiers must come from the database schema. */
 export class DatabaseBrowser {
- constructor(private repository:Repository){}
+ constructor(private repository:DataRepository){}
  async tables(){return this.repository.all("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name")}
  async page(name:string,page=1){
   assert(Number.isSafeInteger(page)&&page>=1&&page<=100000,'Неверная страница');

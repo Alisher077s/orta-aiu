@@ -1,9 +1,9 @@
-import {Repository,type Row} from './repository';
+import {type DataRepository,type Row} from './repository';
 import {assert} from './security';
 export const availability=['flexible','morning','day','evening','weekend'];
 export function validDay(v:unknown){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v}
 export class WorkspaceService{
- constructor(public r:Repository){}
+ constructor(public r:DataRepository){}
  async access(u:Row,id:string,manage=false):Promise<Row>{const p=await this.r.one('SELECT * FROM projects WHERE id=?',[id]);assert(p,'Проект не найден',404);const owner=p.owner_id===u.id||u.role==='admin';assert(owner||(!manage&&p.status!=='hidden'&&await this.r.one('SELECT 1 FROM members WHERE project_id=? AND user_id=?',[id,u.id])),'Нет доступа к кабинету проекта',403);return {...p,canManage:owner}}
  async detail(u:Row,id:string){const project=await this.access(u,id);return {project,members:await this.r.all('SELECT u.id,u.name,u.skills,u.status,u.suspended,m.role_name FROM members m JOIN users u ON u.id=m.user_id WHERE m.project_id=?',[id]),tasks:await this.r.all('SELECT * FROM project_tasks WHERE project_id=? ORDER BY created_at,id',[id])}}
  async task(u:Row,b:Row){const p=await this.access(u,b.project_id);const old=b.id?await this.r.one('SELECT * FROM project_tasks WHERE id=? AND project_id=?',[b.id,p.id]):null;if(b.id)assert(old,'Задача не найдена',404);assert(p.canManage||old&&(!old.assignee_id||old.assignee_id===u.id),'Изменять можно только свои задачи',403);if(b.remove){assert(p.canManage,'Удаление доступно руководителю',403);const out=await this.r.run('DELETE FROM project_tasks WHERE id=? AND version=?',[b.id,Number(b.version)]);assert(out.meta.changes,'Задача уже изменилась. Обнови кабинет.',409);return {ok:true}}

@@ -1,12 +1,12 @@
 import {ensureSearchIndex,searchQuery} from './search';
 import {validateMedia} from './media';
 import {z} from 'zod';
-import {Repository,type Row} from './repository';
+import {type DataRepository,type Row} from './repository';
 import {assert} from './security';
 function safeLink(s:string){try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password}catch{return s===''}}
 export const boardSchema=z.object({kind:z.enum(['announcement','event','hackathon','course','resource','update']),title:z.string().trim().min(3).max(120),body:z.string().trim().min(10).max(5000),source_url:z.string().max(500).refine(s=>safeLink(s),'Нужна ссылка https://'),starts:z.string().nullable().optional(),location:z.string().trim().max(200).default(''),status:z.enum(['draft','published','archived']),pinned:z.boolean().default(false)}).superRefine((v,ctx)=>{if((v.starts&&!Number.isFinite(Date.parse(v.starts)))||(['event','hackathon'].includes(v.kind)&&!v.starts))ctx.addIssue({code:'custom',message:'Укажи дату и время события',path:['starts']});});
 export class SocialService{
- constructor(public r:Repository){}
+ constructor(public r:DataRepository){}
  async visiblePost(id:string){const p=await this.r.one("SELECT p.* FROM posts p JOIN users u ON u.id=p.author_id WHERE p.id=? AND u.status='approved' AND u.suspended=0",[id]);assert(p,'Публикация недоступна',404);return p}
  async feed(u:Row,params:URLSearchParams){
  const format=params.get('format')||'';assert(['','post','reel'].includes(format),'Неверный формат');const page=Number(params.get('page')||1),q=searchQuery(params),scope=params.get('scope')||'all',sort=params.get('sort')||'new';

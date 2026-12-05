@@ -1,8 +1,8 @@
-import { Repository, safeUser, type Row } from './repository';
+import { type DataRepository, safeUser, type Row } from './repository';
 import { AppError, assert, digest, hashPassword, randomToken, verifyPassword } from './security';
 import { credentials } from './validation';
 export class AuthService {
- constructor(public r:Repository){}
+ constructor(public r:DataRepository){}
  async current(req:Request){const token=req.headers.get('cookie')?.match(/(?:^|;\s*)orta_session=([^;]+)/)?.[1];if(!token)return null;const u=await this.r.one('SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires>?',[await digest(token),Date.now()]);return u&&!u.suspended?safeUser(u):null}
  async throttle(key:string,capacity=12,windowMs=900000){const now=Date.now();await this.r.run('INSERT INTO limits(key,count,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN expires<? THEN 1 ELSE count+1 END,expires=CASE WHEN expires<? THEN ? ELSE expires END',[key,now+windowMs,now,now,now+windowMs]);const row=await this.r.one('SELECT count FROM limits WHERE key=?',[key]);assert(row!.count<=capacity,'Слишком много попыток. Попробуй позже.',429)}
  async login(body:Row,ip:string){const c=credentials.parse(body);await this.throttle('login:'+await digest(ip+':'+c.email));const u=await this.r.one('SELECT * FROM users WHERE email=?',[c.email]);const ok=await verifyPassword(c.password,u?.password||await hashPassword('dummy-password-never-accepted','0'.repeat(64)));assert(u&&ok,'Неверная почта или пароль',401);assert(!u.suspended,'Аккаунт приостановлен. Обратись к администратору.',403);return this.session(u.id)}

@@ -1,4 +1,4 @@
-import { Repository, type Row } from './repository';
+import { type DataRepository, type Row } from './repository';
 import { assert } from './security';
 import {
   ClaudeClient,
@@ -15,7 +15,7 @@ export class AssistantService {
   private claude: ClaudeClient;
 
   constructor(
-    public r: Repository,
+    public r: DataRepository,
     public config: AssistantConfig,
     public send: typeof fetch = fetch.bind(globalThis),
   ) {

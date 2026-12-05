@@ -1,8 +1,8 @@
-import {Repository,type Row} from './repository';
+import {type DataRepository,type Row} from './repository';
 import {assert} from './security';
 export function textField(v:unknown,min=1,max=5000){assert(typeof v==='string','Заполни текстовое поле');const s=v.trim();assert(s.length>=min&&s.length<=max,`Нужно от ${min} до ${max} символов`);return s}
 export class CircleService{
- constructor(public r:Repository){}
+ constructor(public r:DataRepository){}
  async access(u:Row,id:string,member=false){const g=await this.r.one("SELECT g.*,u.name owner_name,m.status membership,m.role member_role FROM circles g JOIN users u ON u.id=g.owner_id LEFT JOIN circle_members m ON m.circle_id=g.id AND m.user_id=? WHERE g.id=? AND (u.suspended=0 OR ?='admin')",[u.id,id,u.role]);assert(g,'Сообщество не найдено',404);assert(g.status==='active'||g.owner_id===u.id||u.role==='admin','Сообщество в архиве',403);if(member)assert(g.membership==='active'||u.role==='admin','Сначала вступи в сообщество',403);return g}
  manages(u:Row,g:Row){return u.role==='admin'||g.owner_id===u.id||g.member_role==='moderator'}
  async list(u:Row,p:URLSearchParams){const kind=p.get('kind')||'club';assert(['club','room'].includes(kind),'Неверный тип');const q=(p.get('q')||'').trim().toLocaleLowerCase('ru');assert(q.length<=100,'Слишком длинный поиск');const rows=await this.r.all("SELECT g.*,u.name owner_name,m.status membership,(SELECT count(*) FROM circle_members x JOIN users y ON y.id=x.user_id WHERE x.circle_id=g.id AND x.status='active' AND y.suspended=0) member_count FROM circles g JOIN users u ON u.id=g.owner_id LEFT JOIN circle_members m ON m.circle_id=g.id AND m.user_id=? WHERE g.kind=? AND (u.suspended=0 OR ?='admin') AND (g.status='active' OR g.owner_id=? OR ?='admin') ORDER BY g.created_at DESC LIMIT 500",[u.id,kind,u.role,u.id,u.role]);return {items:rows.filter(g=>[g.title,g.body,g.topic].join(' ').toLocaleLowerCase('ru').includes(q)).slice(0,100)}}

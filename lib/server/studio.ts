@@ -1,9 +1,9 @@
-import {Repository} from './repository';
+import {type DataRepository} from './repository';
 import {assert} from './security';
 import {ensureSearchIndex,searchQuery} from './search';
 
 export class StudioService{
- constructor(private r:Repository){}
+ constructor(private r:DataRepository){}
  async list(params:URLSearchParams){
   const kind=params.get('kind')||'posts',q=searchQuery(params),status=params.get('status')||'',page=Number(params.get('page')||1);
   assert(Number.isInteger(page)&&page>=1&&page<=10000,'Неверная страница');

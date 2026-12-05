@@ -1,8 +1,8 @@
-import {Repository,type Row} from './repository';
+import {type DataRepository,type Row} from './repository';
 import {assert} from './security';
 import {ensureSearchIndex,searchQuery} from './search';
 export class PaymentService{
- constructor(private r:Repository){}
+ constructor(private r:DataRepository){}
  async wallet(u:Row,params:URLSearchParams){
   const q=searchQuery(params),direction=params.get('direction')||'all',status=params.get('status')||'',page=Number(params.get('page')||1);
   assert(['all','incoming','outgoing'].includes(direction)&&['','paid','refunded','unpaid','cancelled'].includes(status),'Неверный фильтр');assert(Number.isInteger(page)&&page>=1&&page<=10000,'Неверная страница');

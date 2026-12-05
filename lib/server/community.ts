@@ -1,12 +1,12 @@
 import {validateMedia} from './media';
 import {z} from 'zod';
-import { Repository, type Row } from './repository';
+import { type DataRepository, type Row } from './repository';
 import { assert } from './security';
 import { AchievementService } from './achievements';
 import { ProfileService } from './profiles';
 import { project, offer, booking, profile } from './validation';
 export class CommunityService {
- constructor(public r:Repository){}
+ constructor(public r:DataRepository){}
  async state(u:Row){
  const passport=await new AchievementService(this.r).passport(u.id);
  const base={passport,user:u,demo:false,projects:[],people:[],offers:[],meetings:[],applications:[],members:[],notifications:[],reviews:[],posts:[]};

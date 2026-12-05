@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Repository, type Row } from '../repository';
+import { type DataRepository, type Row } from '../repository';
 import type { ClaudeTool } from './claude';
 
 export type AgentId = 'campus' | 'projects' | 'study';
@@ -31,7 +31,7 @@ function boardUrl(value: string) {
   return '/#board';
 }
 
-export function agentTools(agent: AgentId, repository: Repository, user: Row): Tool[] {
+export function agentTools(agent: AgentId, repository: DataRepository, user: Row): Tool[] {
   if (agent === 'campus') return [{
     schema: { name: 'search_campus', description: 'Search published ORTA campus materials by keyword. Returns matching source titles and URLs.', input_schema: queryInput },
     async run(input) {

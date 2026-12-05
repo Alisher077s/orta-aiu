@@ -1,10 +1,10 @@
-import {Repository,type Row} from './repository';
+import {type DataRepository,type Row} from './repository';
 import {assert} from './security';
 import {availability} from './workspace';
 const words=(s:string)=>s.normalize('NFKC').toLocaleLowerCase('ru').split(/[,;\n]/).map(x=>x.trim()).filter(Boolean);
 export function matchScore(user:Row,project:Row){const skills=words(project.skills||'').filter(s=>words(user.skills||'').includes(s)),interest=words(user.interests||'').includes(String(project.category||'').toLocaleLowerCase('ru')),time=user.availability!=='flexible'&&user.availability===project.availability;return {score:Math.min(100,skills.length*30+(interest?15:0)+(time?10:0)),matchedSkills:skills,interest,time}}
 export class MatchingService{
- constructor(public r:Repository){}
+ constructor(public r:DataRepository){}
  async preferences(u:Row,b:Row){const interests=String(b.interests||'').trim();assert(interests.length<=200&&availability.includes(b.availability),'Проверь интересы и время');await this.r.run('UPDATE users SET interests=?,availability=? WHERE id=?',[interests,b.availability,u.id]);return {ok:true}}
  async find(u:Row){const projects=await this.r.all("SELECT p.*,u.name owner_name,(SELECT count(*) FROM members WHERE project_id=p.id) member_count FROM projects p JOIN users u ON u.id=p.owner_id WHERE p.status='open' AND p.deadline>=date('now') AND u.status='approved' AND u.suspended=0 AND NOT EXISTS(SELECT 1 FROM members WHERE project_id=p.id AND user_id=?) AND (SELECT count(*) FROM members WHERE project_id=p.id)<p.capacity LIMIT 500",[u.id]);return {preferences:{interests:u.interests,availability:u.availability,skills:u.skills},items:projects.map((p):Row=>({...p,...matchScore(u,p)})).sort((a,b)=>b.score-a.score||a.deadline.localeCompare(b.deadline)).slice(0,24)}}
 }
@@ -13,7 +13,7 @@ function fold(line:string){let result='',bytes=0;for(const c of line){const n=ne
 const stamp=(date:string)=>new Date(date).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
 export function calendarICS(items:Row[]){return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//ORTA//Campus Calendar//RU','CALSCALE:GREGORIAN',...items.flatMap(x=>['BEGIN:VEVENT','UID:'+icsEscape(x.kind+'-'+x.id)+'@orta','DTSTAMP:'+stamp(new Date().toISOString()),'DTSTART:'+stamp(x.starts),...(x.duration?['DTEND:'+stamp(new Date(Date.parse(x.starts)+x.duration*60000).toISOString())]:[]),'SUMMARY:'+icsEscape(x.title),'LOCATION:'+icsEscape(x.location),'DESCRIPTION:'+icsEscape(x.kind==='meeting'?'ORTA · '+x.status:'ORTA · AIU'),'END:VEVENT']),'END:VCALENDAR'].map(fold).join('\r\n')+'\r\n'}
 export class CalendarService{
- constructor(public r:Repository){}
+ constructor(public r:DataRepository){}
  async list(u:Row){return {items:await this.r.all("SELECT m.id,'meeting' kind,o.title,m.starts,m.duration,m.location,m.status FROM meetings m JOIN offers o ON o.id=m.offer_id WHERE (m.host_id=? OR m.guest_id=?) AND m.status IN ('pending','confirmed') UNION ALL SELECT b.id,b.kind,b.title,b.starts,0,b.location,b.status FROM board b JOIN event_attendance e ON e.event_id=b.id WHERE e.user_id=? AND b.status='published' AND b.starts IS NOT NULL ORDER BY starts",[u.id,u.id,u.id])}}
  async attendees(u:Row,id:string){assert(await this.r.one("SELECT 1 FROM board WHERE id=? AND status='published' AND kind IN ('event','hackathon')",[id]),'Событие не найдено',404);return {items:await this.r.all("SELECT u.id,u.name,u.program FROM event_attendance a JOIN users u ON u.id=a.user_id WHERE a.event_id=? AND a.show_profile=1 AND u.status='approved' AND u.suspended=0 ORDER BY u.name",[id]),consent:!!(await this.r.one('SELECT show_profile FROM event_attendance WHERE event_id=? AND user_id=?',[id,u.id]))?.show_profile,going:!!await this.r.one('SELECT 1 FROM event_attendance WHERE event_id=? AND user_id=?',[id,u.id])}}
  async consent(u:Row,b:Row){assert(typeof b.visible==='boolean','Неверное согласие');const out=await this.r.run("UPDATE event_attendance SET show_profile=? WHERE event_id=? AND user_id=? AND EXISTS(SELECT 1 FROM board WHERE id=? AND status='published')",[b.visible?1:0,b.id,u.id,b.id]);assert(out.meta.changes,'Сначала отметься на событии');return {ok:true}}
