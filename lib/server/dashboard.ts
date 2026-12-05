@@ -2,7 +2,7 @@ import { type DataRepository, type Row } from './repository';
 import { assert } from './security';
 
 export function dashboardPeriod(value: string | null): number {
-  if (value === null) return 30;
+  if (value === null) return 7;
 
   const period = Number(value);
 
