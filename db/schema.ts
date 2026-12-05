@@ -56,3 +56,23 @@ export const portfolios=sqliteTable('portfolios',{userId:text('user_id').primary
 export const eventTickets=sqliteTable('event_tickets',{id:text().primaryKey(),eventId:text('event_id').notNull().references(()=>board.id,{onDelete:'cascade'}),userId:text('user_id').notNull().references(()=>users.id),status:text().notNull().default('active'),checkedAt:text('checked_at'),checkedBy:text('checked_by').references(()=>users.id),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`)},t=>[uniqueIndex('one_event_ticket').on(t.eventId,t.userId),check('ticket_status',sql`${t.status} in ('active','cancelled','checked_in')`)]);
 export const timeSwaps=sqliteTable('time_swaps',{id:text().primaryKey(),ownerId:text('owner_id').notNull().references(()=>users.id),partnerId:text('partner_id').notNull().references(()=>users.id),offer:text().notNull(),request:text().notNull(),minutes:integer().notNull(),status:text().notNull().default('proposed'),ownerDone:integer('owner_done').notNull().default(0),partnerDone:integer('partner_done').notNull().default(0),createdAt:text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`)},t=>[check('swap_minutes',sql`${t.minutes} between 15 and 480`),check('swap_status',sql`${t.status} in ('proposed','accepted','completed','cancelled')`),check('swap_people',sql`${t.ownerId}<>${t.partnerId}`)]);
 export const externalCache=sqliteTable('external_cache',{key:text().primaryKey(),value:text().notNull(),expires:integer().notNull()});
+
+// Store usage and operational status only. Prompts, answers and tool data are not retained.
+export const aiRuns = sqliteTable('ai_runs', {
+  id: text().primaryKey(),
+  userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+  agent: text().notNull(),
+  model: text().notNull(),
+  status: text().notNull(),
+  toolCalls: integer('tool_calls').notNull().default(0),
+  inputTokens: integer('input_tokens').notNull().default(0),
+  outputTokens: integer('output_tokens').notNull().default(0),
+  durationMs: integer('duration_ms').notNull(),
+  createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+}, t => [
+  index('ai_runs_date_status').on(t.createdAt, t.status),
+  index('ai_runs_user_date').on(t.userId, t.createdAt),
+  check('ai_run_agent',sql`${t.agent} IN ('campus','projects','study')`),
+  check('ai_run_status',sql`${t.status} IN ('success','error')`),
+  check('ai_run_counts',sql`${t.toolCalls} >= 0 AND ${t.inputTokens} >= 0 AND ${t.outputTokens} >= 0 AND ${t.durationMs} >= 0`),
+]);

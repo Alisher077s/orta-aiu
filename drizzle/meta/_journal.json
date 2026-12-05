@@ -71,6 +71,13 @@
       "when": 1796391455789,
       "tag": "0009_dashboard_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796391466503,
+      "tag": "0010_ai_runs",
+      "breakpoints": true
     }
   ]
 }
