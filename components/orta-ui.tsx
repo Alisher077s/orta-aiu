@@ -3,9 +3,17 @@ import {campusDate} from '@/lib/campus-date';
 import { L, LanguageProvider, LanguageSwitch, useLanguage } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { X, ArrowUpRight, Code2, Leaf, Sparkles, Palette, Users, CalendarDays } from 'lucide-react';
+// Legacy UI record boundary; dedicated panels use typed responses.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Item=Record<string,any>;
 export function Logo(){return <L tag="span" className="logo"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M25 7A15 15 0 1 0 25 37" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round"/><path d="M19 7A15 15 0 1 1 19 37" fill="none" stroke="#B69AFA" strokeWidth="9" strokeLinecap="round"/></svg><L tag="b">orta<L tag="span">•</L></L></L>}
-export function Avatar({name,src,size='normal',index=0}:{name:string,src?:string|null,size?:string,index?:number}){const [failed,setFailed]=useState(false);useEffect(()=>setFailed(false),[src]);return <L tag="span" className={`avatar ${size} a${index%5}`} aria-label={name}>{src&&!failed?<img src={src} alt="" onError={()=>setFailed(true)}/>:name.split(' ').map(n=>n[0]).slice(0,2).join('')}</L>}
+function AvatarPicture({name,src}:{name:string;src?:string|null}){
+ const [failed,setFailed]=useState(false);
+ return src&&!failed?<img src={src} alt="" onError={()=>setFailed(true)}/>:name.split(' ').map(n=>n[0]).slice(0,2).join('');
+}
+export function Avatar({name,src,size='normal',index=0}:{name:string,src?:string|null,size?:string,index?:number}){
+ return <L tag="span" className={`avatar ${size} a${index%5}`} aria-label={name}><AvatarPicture key={src||''} name={name} src={src}/></L>
+}
 
 export function Tags({text}:{text:string}){return <L tag="div" className="tags">{text.split(',').filter(Boolean).slice(0,5).map(t=><L tag="span" key={t}>{t.trim()}</L>)}</L>}
 export function Empty({title,description,action}:{title:string,description:string,action?:React.ReactNode}){return <L tag="div" className="empty"><Sparkles size={30}/><L tag="h3">{title}</L><L tag="p">{description}</L>{action}</L>}

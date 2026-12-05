@@ -4,9 +4,11 @@ import {useLanguage} from '@/lib/i18n';
 type Page={total:number;page:number;pageSize:number;columns:{name:string;type:string;primaryKey:boolean}[];hiddenColumns:string[];rows:Record<string,unknown>[]};
 export function DatabasePanel(){
  const {lang}=useLanguage(),kk=lang==='kk';
- const [tables,setTables]=useState<string[]>([]),[table,setTable]=useState('users'),[page,setPage]=useState(1),[data,setData]=useState<Page|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(false),[version,setVersion]=useState(0);
- useEffect(()=>{const controller=new AbortController();fetch('/api/admin/database',{signal:controller.signal}).then(async r=>{const d=await r.json() as {error?:string;tables:{name:string}[]};if(!r.ok)throw Error(d.error||"Ошибка");setTables(d.tables.map((t:{name:string})=>t.name))}).catch(e=>{if(e.name!=='AbortError')setError(e.message)});return()=>controller.abort()},[]);
- useEffect(()=>{const controller=new AbortController();setLoading(true);setError('');setData(null);fetch('/api/admin/database?'+new URLSearchParams({table,page:String(page)}),{signal:controller.signal}).then(async r=>{const d=await r.json() as Page & {error?:string};if(!r.ok)throw Error(d.error||"Ошибка");setData(d)}).catch(e=>{if(e.name!=='AbortError')setError(e.message)}).finally(()=>{if(!controller.signal.aborted)setLoading(false)});return()=>controller.abort()},[table,page,version]);
+ const [tables,setTables]=useState<string[]>([]),[table,setTable]=useState('users'),[page,setPage]=useState(1),[result,setResult]=useState<{key:string;data:Page|null;error:string}|null>(null),[tableError,setTableError]=useState(''),[version,setVersion]=useState(0);
+ const requestKey=table+':'+page+':'+version,current=result?.key===requestKey?result:null;
+ const data=current?.data??null,error=current?.error||tableError,loading=current===null;
+ useEffect(()=>{const controller=new AbortController();fetch('/api/admin/database',{signal:controller.signal}).then(async r=>{const d=await r.json() as {error?:string;tables:{name:string}[]};if(!r.ok)throw Error(d.error||"Ошибка");setTables(d.tables.map((t:{name:string})=>t.name))}).catch(e=>{if(!controller.signal.aborted)setTableError(e.message)});return()=>controller.abort()},[]);
+ useEffect(()=>{const controller=new AbortController();fetch('/api/admin/database?'+new URLSearchParams({table,page:String(page)}),{signal:controller.signal}).then(async r=>{const d=await r.json() as Page & {error?:string};if(!r.ok)throw Error(d.error||"Ошибка");if(!controller.signal.aborted)setResult({key:requestKey,data:d,error:''})}).catch(e=>{if(!controller.signal.aborted)setResult({key:requestKey,data:null,error:e.message})});return()=>controller.abort()},[table,page,requestKey]);
  return <section className="database-panel">
  <h2>{kk?'Деректер базасы':'База данных'}</h2>
  <p>{kk?'Осы сайттың серверіндегі деректер. Кестелерді көру үшін таңдаңыз.':'Данные с сервера этого сайта. Выбери таблицу для просмотра.'}</p>

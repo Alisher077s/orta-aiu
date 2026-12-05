@@ -12,6 +12,12 @@ const eslintConfig = defineConfig([
     ".sites-runtime/**",
     "outputs/**",
     "work/**",
+    ".lab8/**",
+    ".pytest_cache/**",
+    ".postman/**",
+    "postman/**",
+    "backups/**",
+    "vendor/**",
   ]),
   {
     files: ["components/ui/**/*.{ts,tsx}", "hooks/use-mobile.ts"],

@@ -1,3 +1,5 @@
+// Flexible row boundary for legacy SQL projections; new APIs validate structured input.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Row = Record<string, any>;
 export type SqlCommand = { sql: string; params?: unknown[] };
 export type BoundCommand = { sql: string; params: unknown[] };

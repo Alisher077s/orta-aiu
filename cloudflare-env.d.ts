@@ -1,5 +1,6 @@
 declare namespace Cloudflare {
   interface Env {
+    ORTA_SETUP_TOKEN?: string;
     DB?: D1Database;
     BUCKET?: R2Bucket;
 
