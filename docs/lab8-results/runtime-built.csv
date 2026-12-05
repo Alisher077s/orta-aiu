@@ -1,0 +1,5 @@
+users,duration_seconds,requests,failures,error_percent,average_ms,p95_ms,p99_ms,requests_per_second,cpu_average_percent,cpu_peak_percent,ram_average_mib,ram_peak_mib,resource_samples,resource_sample_errors,locust_exit_code
+5,60,363,0,0.0,22.99,47.0,58.0,6.06,20.43,43.04,508.83,587.9,15,0,0
+20,120,2919,0,0.0,18.75,39.0,75.0,24.38,46.47,74.13,857.28,1052.67,30,0,0
+50,180,10911,0,0.0,20.57,56.0,120.0,60.67,87.67,175.39,1430.85,1710.08,45,0,0
+100,180,19689,0,0.0,113.9,420.0,890.0,109.48,177.22,256.43,2163.2,2598.91,44,0,0

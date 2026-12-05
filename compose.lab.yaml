@@ -7,6 +7,7 @@ services:
       - "127.0.0.1:5174:5173"
     environment:
       ORTA_DOCKER: "1"
+      ORTA_RUN_BUILT: "${ORTA_RUN_BUILT:-0}"
     volumes:
       - lab_state:/app/.wrangler/state
       - lab_runtime:/app/.sites-runtime
