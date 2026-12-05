@@ -54,6 +54,17 @@ type AdminData = {
   activity: {
     registrations: number[];
     posts: number[];
+    agents: number[];
+  };
+  ai: {
+    total: number;
+    errors: number;
+    inputTokens: number;
+    outputTokens: number;
+    toolCalls: number;
+    averageDurationMs: number;
+    successRate: number;
+    byAgent: { agent: string; total: number; errors: number }[];
   };
   statuses: {
     status: string;
@@ -454,6 +465,45 @@ export function DashboardPanel({
               values={data.activity.posts}
               accent
             />
+
+            <Series
+              title={t('Запуски ИИ-агентов', 'ЖИ агенттерінің іске қосылуы')}
+              dates={data.dates}
+              values={data.activity.agents}
+            />
+
+            <section className="orta-dash-card">
+              <h3>
+                {t('Использование Claude агентами', 'Агенттердің Claude пайдалануы')}
+              </h3>
+              {[
+                [t('Запуски', 'Іске қосулар'), data.ai.total],
+                [t('Ошибки', 'Қателер'), data.ai.errors],
+                [t('Успешные запросы', 'Сәтті сұраныстар'), data.ai.total ? data.ai.successRate + '%' : '—'],
+                [t('Среднее время ответа', 'Орташа жауап уақыты'), data.ai.total ? (data.ai.averageDurationMs / 1000).toFixed(1) + ' ' + t('с', 'с') : '—'],
+                [t('Вызовы инструментов', 'Құрал шақырулары'), data.ai.toolCalls],
+                [t('Входные токены', 'Кіріс токендері'), data.ai.inputTokens],
+                [t('Выходные токены', 'Шығыс токендері'), data.ai.outputTokens],
+              ].map(([label, value]) => (
+                <div key={label} className="orta-dash-row">
+                  <span>{label}</span>
+                  <b>{value.toLocaleString()}</b>
+                </div>
+              ))}
+            </section>
+
+            <section className="orta-dash-card">
+              <h3>{t('Запуски по агентам', 'Агенттер бойынша іске қосулар')}</h3>
+              {data.ai.byAgent.length === 0 && (
+                <p className="muted">{t('За этот период запусков нет.', 'Бұл кезеңде іске қосулар жоқ.')}</p>
+              )}
+              {data.ai.byAgent.map(row => (
+                <div key={row.agent} className="orta-dash-row">
+                  <span>{row.agent === 'campus' ? t('Кампус', 'Кампус') : row.agent === 'projects' ? t('Проекты', 'Жобалар') : t('Учёба', 'Оқу')}</span>
+                  <b>{row.total} ({row.errors} {t('ошибок', 'қате')})</b>
+                </div>
+              ))}
+            </section>
 
             <section className="orta-dash-card">
               <h3>

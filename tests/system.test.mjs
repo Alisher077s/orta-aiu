@@ -464,3 +464,25 @@ test('AI agents require an approved user and configured provider', async () => {
   await assert.rejects(()=>service.run(f.user('p'),{agent:'campus',question:'Test'}),err=>err.status===403);
   await assert.rejects(()=>service.run(f.user('b'),{agent:'campus',question:'Test'}),err=>err.status===503);
 });
+
+test('Admin dashboard aggregates agent usage and duration without exposing personal records', async () => {
+  const f=fixture();
+  const insert=f.db.prepare("INSERT INTO ai_runs(id,user_id,agent,model,status,tool_calls,input_tokens,output_tokens,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)");
+  insert.run('test-run','b','campus','fixture','success',2,30,12,500,'2026-12-05 10:00:00');
+  insert.run('test-run-error','c','study','fixture','error',1,10,0,1000,'2026-12-04 10:00:00');
+  insert.run('test-old','b','projects','fixture','success',5,300,100,10000,'2026-11-20 10:00:00');
+  const now=new Date('2026-12-05T12:00:00Z');
+  const dashboard=new DashboardService(f.r);
+  const result=await dashboard.admin(f.user('a'),7,now);
+  assert.equal(result.ai.total,2);
+  assert.equal(result.ai.errors,1);
+  assert.equal(result.ai.successRate,50);
+  assert.equal(result.ai.averageDurationMs,750);
+  assert.equal(result.ai.toolCalls,3);
+  assert.equal(result.ai.inputTokens,40);
+  assert.equal(result.ai.outputTokens,12);
+  assert.equal(result.activity.agents.reduce((a,b)=>a+b,0),2);
+  assert.deepEqual(result.ai.byAgent,[{agent:'campus',total:1,errors:0},{agent:'study',total:1,errors:1}]);
+  assert.doesNotMatch(JSON.stringify(result),/test-run|fixture|user_id/);
+  assert.equal('ai' in await dashboard.student(f.user('b'),7,now),false);
+});

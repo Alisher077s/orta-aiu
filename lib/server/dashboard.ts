@@ -158,7 +158,7 @@ export class DashboardService {
 
     const { days, from, to } = daysInPeriod(period, now);
 
-    const [counts, registrations, posts, statuses, payments] =
+    const [counts, registrations, posts, statuses, payments, aiRuns, aiUsage, aiAgents] =
       await Promise.all([
         this.r.one(
           `SELECT
@@ -210,7 +210,38 @@ export class DashboardService {
            GROUP BY status`,
           [from, to]
         ),
+        this.r.all(
+          `SELECT date(created_at) day, count(*) total
+           FROM ai_runs
+           WHERE created_at>=? AND created_at<?
+           GROUP BY day`,
+          [from, to]
+        ),
+
+        this.r.one(
+          `SELECT count(*) total,
+                  coalesce(sum(CASE WHEN status='error' THEN 1 ELSE 0 END),0) errors,
+                  coalesce(sum(input_tokens),0) input_tokens,
+                  coalesce(sum(output_tokens),0) output_tokens,
+                  coalesce(sum(tool_calls),0) tool_calls,
+                  coalesce(round(avg(duration_ms)),0) avg_duration_ms
+           FROM ai_runs
+           WHERE created_at>=? AND created_at<?`,
+          [from, to]
+        ),
+
+        this.r.all(
+          `SELECT agent, count(*) total,
+                  coalesce(sum(CASE WHEN status='error' THEN 1 ELSE 0 END),0) errors
+           FROM ai_runs
+           WHERE created_at>=? AND created_at<?
+           GROUP BY agent ORDER BY agent`,
+          [from, to]
+        ),
       ]);
+
+    const total = number(aiUsage, 'total');
+    const errors = number(aiUsage, 'errors');
 
     return {
       kind: 'admin',
@@ -225,6 +256,21 @@ export class DashboardService {
       activity: {
         registrations: series(days, registrations),
         posts: series(days, posts),
+        agents: series(days, aiRuns),
+      },
+      ai: {
+        total,
+        errors,
+        inputTokens: number(aiUsage, 'input_tokens'),
+        outputTokens: number(aiUsage, 'output_tokens'),
+        toolCalls: number(aiUsage, 'tool_calls'),
+        averageDurationMs: number(aiUsage, 'avg_duration_ms'),
+        successRate: total ? Math.round((total-errors)/total*100) : 0,
+        byAgent: aiAgents.map(row => ({
+          agent: String(row.agent),
+          total: number(row, 'total'),
+          errors: number(row, 'errors'),
+        })),
       },
       statuses,
       payments,
