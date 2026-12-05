@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { BookOpen, Compass, FolderKanban, Sparkles } from 'lucide-react';
-import { PageIntro, Status, useWords } from './workspace-shared';
+import { navigateWorkspace, PageIntro, Status, useWords } from './workspace-shared';
 
 type AgentId = 'campus' | 'projects' | 'study';
 type AgentResult = {
@@ -90,7 +90,13 @@ export function AgentsPanel() {
         <p className="post-body" style={{whiteSpace:'pre-wrap'}}>{answer.answer}</p>
         {answer.truncated&&<p className="muted">{t('Ответ достиг лимита длины.','Жауап ұзындық шегіне жетті.')}</p>}
         {answer.sources.length>0&&<><h3>{t('Источники ORTA','ORTA дереккөздері')}</h3>
-          {answer.sources.map(source=><a key={source.id} href={source.url} target={source.url.startsWith('https:')?'_blank':undefined} rel="noopener noreferrer">{source.title}</a>)}</>}
+          {answer.sources.map(source=><a key={source.id} href={source.url}
+            target={source.url.startsWith('https:')?'_blank':undefined} rel="noopener noreferrer"
+            onClick={source.url.startsWith('/#')?event=>{
+              if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+              event.preventDefault();
+              navigateWorkspace(source.url.slice(2));
+            }:undefined}>{source.title}</a>)}</>}
         <details><summary>{t('Инструменты и использование','Құралдар және пайдалану')}</summary>
           <p>{answer.tools.length?answer.tools.map(name=>tools[name]||name).join(', '):t('Инструменты не вызваны','Құралдар шақырылмады')}</p>
           <p>{t('Токены: вход / выход','Токендер: кіріс / шығыс')} {answer.usage.inputTokens} / {answer.usage.outputTokens}</p>

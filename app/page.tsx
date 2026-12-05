@@ -90,8 +90,11 @@ function OrtaContent(){
  function go(p:string,id?:string){
   window.scrollTo(0,0);
   setSearch('');setCategory('Все');setLevel('Все');setMobile(false);
-  history.replaceState(null,'','#'+p+(id?'?id='+encodeURIComponent(id):''));
-  window.dispatchEvent(new Event('orta:location'));
+  const hash='#'+p+(id?'?id='+encodeURIComponent(id):'');
+  if(window.location.hash!==hash){
+   history.pushState(null,'',hash);
+   window.dispatchEvent(new Event('orta:location'));
+  }
  }
  async function refresh(){const data=await fetchMainState();setState(data);return data}
  async function downloadDatabase(){setBusy(true);setError('');try{const res=await fetch('/api/admin/export',{method:'POST'});if(!res.ok){const data=await res.json() as Item;throw new Error(data.error)}const url=URL.createObjectURL(await res.blob());const a=document.createElement('a');a.href=url;a.download='ORTA-full-'+new Date().toISOString().slice(0,10)+'.sql';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);setToast('База скачана. Импортируй SQL в новую базу SQLite.')}catch(e){setError(e instanceof Error?e.message:'Ошибка')}finally{setBusy(false)}}
@@ -107,7 +110,25 @@ function OrtaContent(){
   const timer=setInterval(()=>setNow(Date.now()),30000);
   return()=>clearInterval(timer);
  },[]);
- useEffect(()=>{function navigate(e:Event){const detail=(e as CustomEvent).detail;if(typeof detail?.page==='string'&&Object.hasOwn(titles,detail.page)){setModal(null);go(detail.page,detail.id)}}window.addEventListener('orta:navigate',navigate);return()=>window.removeEventListener('orta:navigate',navigate)},[]);
+ useEffect(()=>{
+  function navigate(e:Event){
+   const detail=(e as CustomEvent).detail;
+   if(typeof detail?.page==='string'&&Object.hasOwn(titles,detail.page)){
+    setModal(null);go(detail.page,detail.id);
+   }
+  }
+  function restoreNavigation(){
+   setModal(null);setSearch('');setCategory('Все');setLevel('Все');setMobile(false);
+  }
+  window.addEventListener('orta:navigate',navigate);
+  window.addEventListener('popstate',restoreNavigation);
+  window.addEventListener('hashchange',restoreNavigation);
+  return()=>{
+   window.removeEventListener('orta:navigate',navigate);
+   window.removeEventListener('popstate',restoreNavigation);
+   window.removeEventListener('hashchange',restoreNavigation);
+  };
+ },[]);
  useEffect(()=>{
   if(!approved||!u?.id)return;
   const userId=String(u.id);
@@ -156,14 +177,14 @@ function OrtaContent(){
  <SectionTitle title="Знания, которыми делятся" subtitle="Сегодня учишься ты. Завтра помогаешь кому-то ещё." action={<L tag="button" className="text-button" onClick={()=>go('exchange')}>Все предложения <ArrowRight size={16}/></L>}/><L tag="div" className="offer-grid">{state.offers.slice(0,3).map((o:Item,i:number)=><OfferCard key={o.id} o={o} index={i} onOpen={()=>open({type:'offer-detail',item:o})}/>)}</L>{!state.offers.length&&<Empty title="Поделись тем, что умеешь" description="Здесь появятся предложения студентов помочь друг другу."/>}
  </>}
  {['dashboard','messages','requests','discover','calendar','workspace','assistant','agents'].includes(page)&&(approved?<>
- {page==='messages'&&<MessagesPanel user={u} initialId={conversationId}/>}
+ {page==='messages'&&<MessagesPanel key={conversationId} user={u} initialId={conversationId}/>}
  {page==='requests'&&<HelpRequests user={u}/>}
  {page==='discover'&&<DiscoveryPanel onProject={p=>open({type:'project-detail',item:p})}/>}
  {page==='calendar'&&<CalendarPanel/>}
  {page==='assistant'&&<AssistantPanel/>}
  {page==='agents'&&<AgentsPanel key={u.id}/>}
  {page==='dashboard'&&<DashboardPanel key={u.id} kind='student'/>}
- {page==='workspace'&&(workspaceId?<ProjectWorkspace id={workspaceId} user={u}/>:<Empty title="Выбери проект" description="Открой кабинет из раздела «Мои команды»." action={<button className="button" onClick={()=>go('teams')}>{lang==='kk'?'Менің командаларым':'Мои команды'}</button>}/>)}
+ {page==='workspace'&&(workspaceId?<ProjectWorkspace key={workspaceId} id={workspaceId} user={u}/>:<Empty title="Выбери проект" description="Открой кабинет из раздела «Мои команды»." action={<button className="button" onClick={()=>go('teams')}>{lang==='kk'?'Менің командаларым':'Мои команды'}</button>}/>)}
  </>:<Empty title={u?'Подтверди профиль AIU':'Присоединяйся к ORTA'} description={u?'Этот раздел доступен после подтверждения анкеты.':'Войди, чтобы общаться, находить помощь и работать в команде.'} action={<button className="button" onClick={()=>u?go('profile'):open({type:'login'})}>{lang==='kk'?(u?'Профильге өту':'Кіру'):(u?'Открыть профиль':'Войти')}</button>}/>)}
  {['clubs','rooms','swaps'].includes(page)&&(approved?(page==='swaps'?<SwapsPanel user={u}/>:<CirclesPanel key={page} kind={page==='clubs'?'club':'room'} user={u}/>):<Empty title={lang==='kk'?'AIU қауымдастығына қосыл':'Присоединяйся к сообществу AIU'} description={lang==='kk'?'Бөлім расталған студенттерге ашық.':'Раздел доступен подтверждённым студентам.'} action={!u?<button className="button" onClick={()=>open({type:'login'})}>{lang==='kk'?'Кіру':'Войти'}</button>:undefined}/>)}
  {page==='feed'&&<CommunityHub user={u} onLogin={()=>open({type:'login'})} onUpdated={refresh}/>}
