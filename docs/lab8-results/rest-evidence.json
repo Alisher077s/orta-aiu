@@ -1,0 +1,200 @@
+[
+  {
+    "test": "health",
+    "method": "GET",
+    "path": "/api/health",
+    "expected": 200,
+    "actual": 200,
+    "response_excerpt": {
+      "status": "ok",
+      "database": "ready"
+    }
+  },
+  {
+    "test": "anonymous",
+    "method": "GET",
+    "path": "/api/v1/projects",
+    "expected": 401,
+    "actual": 401,
+    "response_excerpt": {
+      "error": "Сначала войди в аккаунт"
+    }
+  },
+  {
+    "test": "empty_password",
+    "method": "POST",
+    "path": "/api/orta (register)",
+    "expected": 400,
+    "actual": 400,
+    "response_excerpt": {
+      "error": "Пароль: минимум 12 символов"
+    }
+  },
+  {
+    "test": "wrong_login",
+    "method": "POST",
+    "path": "/api/orta (login)",
+    "expected": 401,
+    "actual": 401,
+    "response_excerpt": {
+      "error": "Неверная почта или пароль"
+    }
+  },
+  {
+    "test": "get_list",
+    "method": "GET",
+    "path": "/api/v1/projects?page=1&limit=10",
+    "expected": 200,
+    "actual": 200,
+    "response_excerpt": {
+      "page": 1,
+      "limit": 10,
+      "total": 24,
+      "items_count": 10
+    }
+  },
+  {
+    "test": "create",
+    "method": "POST",
+    "path": "/api/v1/projects",
+    "expected": 201,
+    "actual": 201,
+    "response_excerpt": {
+      "project": {
+        "title": "Lab8 report verification",
+        "status": "open",
+        "capacity": 4
+      }
+    }
+  },
+  {
+    "test": "get_one",
+    "method": "GET",
+    "path": "/api/v1/projects/{id}",
+    "expected": 200,
+    "actual": 200,
+    "response_excerpt": {
+      "project": {
+        "title": "Lab8 report verification",
+        "status": "open",
+        "capacity": 4
+      }
+    }
+  },
+  {
+    "test": "update",
+    "method": "PUT",
+    "path": "/api/v1/projects/{id}",
+    "expected": 200,
+    "actual": 200,
+    "response_excerpt": {
+      "project": {
+        "title": "Lab8 report verification updated",
+        "status": "open",
+        "capacity": 5
+      }
+    }
+  },
+  {
+    "test": "get_updated",
+    "method": "GET",
+    "path": "/api/v1/projects/{id}",
+    "expected": 200,
+    "actual": 200,
+    "response_excerpt": {
+      "project": {
+        "title": "Lab8 report verification updated",
+        "status": "open",
+        "capacity": 5
+      }
+    }
+  },
+  {
+    "test": "foreign_owner",
+    "method": "PUT",
+    "path": "/api/v1/projects/{id}",
+    "expected": 403,
+    "actual": 403,
+    "response_excerpt": {
+      "error": "Доступ только владельцу проекта или администратору"
+    }
+  },
+  {
+    "test": "pending",
+    "method": "GET",
+    "path": "/api/v1/projects",
+    "expected": 403,
+    "actual": 403,
+    "response_excerpt": {
+      "error": "Дождись подтверждения студента AIU"
+    }
+  },
+  {
+    "test": "student_admin",
+    "method": "GET",
+    "path": "/api/orta?action=admin",
+    "expected": 403,
+    "actual": 403,
+    "response_excerpt": {
+      "error": "Доступ только для администратора"
+    }
+  },
+  {
+    "test": "cross_origin",
+    "method": "POST",
+    "path": "/api/v1/projects",
+    "expected": 403,
+    "actual": 403,
+    "response_excerpt": {
+      "text": "Forbidden"
+    }
+  },
+  {
+    "test": "empty_json",
+    "method": "POST",
+    "path": "/api/v1/projects",
+    "expected": 400,
+    "actual": 400,
+    "response_excerpt": {
+      "error": "Проверь поля проекта"
+    }
+  },
+  {
+    "test": "malformed_json",
+    "method": "POST",
+    "path": "/api/v1/projects",
+    "expected": 400,
+    "actual": 400,
+    "response_excerpt": {
+      "error": "Неверный JSON"
+    }
+  },
+  {
+    "test": "missing_user",
+    "method": "GET",
+    "path": "/api/orta?action=person&id={nonexistent}",
+    "expected": 404,
+    "actual": 404,
+    "response_excerpt": {
+      "error": "Профиль не найден"
+    }
+  },
+  {
+    "test": "delete",
+    "method": "DELETE",
+    "path": "/api/v1/projects/{id}",
+    "expected": 204,
+    "actual": 204,
+    "response_excerpt": null
+  },
+  {
+    "test": "missing_project",
+    "method": "GET",
+    "path": "/api/v1/projects/{id}",
+    "expected": 404,
+    "actual": 404,
+    "response_excerpt": {
+      "error": "Проект не найден"
+    }
+  }
+]
