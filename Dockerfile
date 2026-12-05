@@ -16,4 +16,4 @@ COPY . .
 
 EXPOSE 5173
 
-CMD ["npm", "run", "local"]
+CMD ["sh", "-c", "rm -f /app/.vinext/dev/lock.json && exec npm run local"]
