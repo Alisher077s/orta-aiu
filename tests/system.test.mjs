@@ -486,3 +486,75 @@ test('Admin dashboard aggregates agent usage and duration without exposing perso
   assert.doesNotMatch(JSON.stringify(result),/test-run|fixture|user_id/);
   assert.equal('ai' in await dashboard.student(f.user('b'),7,now),false);
 });
+
+test('Dashboard and AI migrations preserve existing users and verify foreign keys', () => {
+  const db=new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys=ON');
+  const originals=readdirSync('drizzle').filter(name=>/^000[0-8]_.*\.sql$/.test(name)).sort();
+  for (const name of originals) db.exec(readFileSync('drizzle/'+name,'utf8'));
+  db.prepare('INSERT INTO users(id,email,name,status) VALUES(?,?,?,?)').run('old','old@test.invalid','Existing student','approved');
+  db.prepare('INSERT INTO notifications(id,user_id,message) VALUES(?,?,?)').run('old-msg','old','Existing notification');
+  db.exec(readFileSync('drizzle/0009_dashboard_indexes.sql','utf8'));
+  db.exec(readFileSync('drizzle/0010_ai_runs.sql','utf8'));
+  assert.equal(db.prepare("SELECT name FROM users WHERE id='old'").get().name,'Existing student');
+  assert.equal(db.prepare("SELECT message FROM notifications WHERE id='old-msg'").get().message,'Existing notification');
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
+  assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+  assert.throws(()=>db.prepare("INSERT INTO ai_runs(id,agent,model,status,duration_ms) VALUES('bad','unknown','model','success',5)").run());
+  db.close();
+});
+
+test('SQLite query planner uses new notification, membership and post analytics indexes', () => {
+  const f=fixture();
+  const checks=[
+    ["SELECT count(*) FROM notifications WHERE user_id=? AND read=0",['b'],'notifications_user_read'],
+    ["SELECT project_id FROM members WHERE user_id=?",['b'],'members_user_project'],
+    ["SELECT count(*) FROM posts WHERE created_at>=? AND created_at<?",['2026-01-01','2027-01-01'],'posts_created'],
+  ];
+  for (const [sql,params,index] of checks) {
+    const plan=f.db.prepare('EXPLAIN QUERY PLAN '+sql).all(...params).map(row=>row.detail).join('\n');
+    assert.ok(plan.includes(index),plan);
+  }
+  f.db.close();
+});
+
+
+test('Lab 8 database CRUD creates, reads, updates and deletes through the repository', async () => {
+  const f=fixture();
+  try {
+    const id='lab8-crud';
+    await f.r.run('INSERT INTO notifications(id,user_id,message) VALUES(?,?,?)',[id,'b','Original notification']);
+    const created=await f.r.one('SELECT message,read FROM notifications WHERE id=?',[id]);
+    assert.equal(created.message,'Original notification');
+    assert.equal(created.read,0);
+    await f.r.run('UPDATE notifications SET message=?,read=? WHERE id=?',['Updated notification',1,id]);
+    const updated=await f.r.one('SELECT message,read FROM notifications WHERE id=?',[id]);
+    assert.equal(updated.message,'Updated notification');
+    assert.equal(updated.read,1);
+    await f.r.run('DELETE FROM notifications WHERE id=?',[id]);
+    assert.equal(await f.r.one('SELECT id FROM notifications WHERE id=?',[id]),null);
+    assert.deepEqual(f.db.prepare('PRAGMA foreign_key_check').all(),[]);
+  } finally {
+    f.db.close();
+  }
+});
+
+test('Lab 8 invalid transaction rolls back all writes after NOT NULL constraint failure', async () => {
+  const f=fixture();
+  try {
+    await f.r.run('INSERT INTO notifications(id,user_id,message) VALUES(?,?,?)',['lab8-original','b','Before transaction']);
+    await assert.rejects(
+      () => f.r.batch([
+        {sql:'UPDATE notifications SET message=? WHERE id=?',params:['Uncommitted value','lab8-original']},
+        {sql:'INSERT INTO notifications(id,user_id,message) VALUES(?,?,?)',params:['lab8-invalid','b',null]},
+      ]),
+      /NOT NULL constraint failed: notifications.message/
+    );
+    assert.equal((await f.r.one('SELECT message FROM notifications WHERE id=?',['lab8-original'])).message,'Before transaction');
+    assert.equal(await f.r.one('SELECT id FROM notifications WHERE id=?',['lab8-invalid']),null);
+    assert.equal(f.db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+    assert.deepEqual(f.db.prepare('PRAGMA foreign_key_check').all(),[]);
+  } finally {
+    f.db.close();
+  }
+});
