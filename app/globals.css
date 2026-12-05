@@ -81,3 +81,10 @@ body{font-size:14px}.main-content{max-width:1430px;padding-bottom:20px}.topbar{p
 .orta-dash-card .text-button{margin-top:12px}
 @media(max-width:850px){.orta-dash-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.orta-dash-grid{grid-template-columns:1fr}}
 @media(max-width:420px){.orta-dash-metric,.orta-dash-card{padding:13px}.orta-dash-bars{gap:1px}.orta-dash-metric strong{font-size:26px}}
+
+.orta-agent-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px}
+.orta-agent-option{display:grid;gap:10px;text-align:left;padding:17px;background:var(--card,#fff);color:var(--ink);border:1px solid var(--line,#e4e7ec);border-radius:14px;cursor:pointer}
+.orta-agent-option.selected{border-color:#56835e;box-shadow:inset 0 0 0 1px #56835e;background:#edf5ee;color:#163d26}
+.orta-agent-option strong{font-size:17px}.orta-agent-option span{font-size:13px;line-height:1.4}.orta-agent-option:disabled{opacity:.7;cursor:wait}
+.orta-agent-consent{display:flex;align-items:flex-start;gap:9px;font-size:14px;margin:12px 0}.orta-agent-consent input{min-width:18px;width:18px;height:18px;margin:2px 0}
+@media(max-width:640px){.orta-agent-options{grid-template-columns:1fr}.orta-agent-option{grid-template-columns:auto 1fr;gap:6px 12px}.orta-agent-option span{grid-column:2}}
