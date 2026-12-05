@@ -1,0 +1,124 @@
+name: ORTA AIU - Lab 8 CI
+run-name: Lab 8 CI - ${{ github.ref_name }}
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  quality:
+    name: TypeScript, lint, Node tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Install locked dependencies
+        run: npm ci --include=dev --include=optional --no-audit --no-fund
+
+      - name: TypeScript
+        run: npm run typecheck
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Node system and database tests
+        run: npm test
+
+      - name: Build all application environments
+        run: npm run build
+
+      - name: Dependency security thresholds
+        run: |
+          npm audit --audit-level=high
+          npm audit --omit=dev --audit-level=moderate
+
+  integration:
+    name: Docker REST integration and security tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install Python test dependencies
+        run: |
+          python -m venv .lab8/venv
+          .lab8/venv/bin/python -m pip install -r requirements-lab8.txt
+
+      - name: Prepare isolated lab and synthetic credentials
+        run: |
+          node scripts/lab8-bootstrap.mjs config
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const credentials = JSON.parse(readFileSync('.lab8/credentials.json', 'utf8'));
+          const setupToken = readFileSync('.dev.vars.lab', 'utf8').match(/^ORTA_SETUP_TOKEN=(\S+)$/m)?.[1];
+          if (!setupToken) throw new Error('Missing test setup token');
+          for (const value of [...Object.values(credentials).map(a => a.password), setupToken]) {
+            console.log('::add-mask::' + value);
+          }
+          NODE
+
+      - name: Build and start isolated Docker service
+        id: start
+        run: docker compose -f compose.lab.yaml -p orta-lab8 up --build -d --wait --wait-timeout 240
+
+      - name: Seed synthetic accounts
+        id: seed
+        run: node scripts/lab8-bootstrap.mjs seed
+
+      - name: Real HTTP integration and security tests
+        run: |
+          mkdir -p outputs/ci
+          .lab8/venv/bin/python -m pytest tests/lab8 -q --tb=short --junitxml=outputs/ci/pytest.xml
+
+      - name: Verify credential protection in Docker logs
+        if: ${{ always() && steps.seed.outcome == 'success' }}
+        run: node scripts/lab8-check-logs.mjs
+
+      - name: Upload successful integration report
+        uses: actions/upload-artifact@v7
+        with:
+          name: lab8-pytest-report
+          path: outputs/ci/pytest.xml
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Show container status if a check failed
+        if: ${{ failure() && steps.start.outcome != 'skipped' }}
+        run: docker compose -f compose.lab.yaml -p orta-lab8 ps -a
+
+      - name: Remove only the ephemeral CI lab
+        if: ${{ always() && steps.start.outcome != 'skipped' }}
+        run: docker compose -f compose.lab.yaml -p orta-lab8 down --volumes --remove-orphans
