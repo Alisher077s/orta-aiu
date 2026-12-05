@@ -558,3 +558,106 @@ test('Lab 8 invalid transaction rolls back all writes after NOT NULL constraint 
     f.db.close();
   }
 });
+
+async function bundleRestRoute(entryPoint) {
+  const result = await build({
+    entryPoints:[entryPoint],bundle:true,platform:'node',format:'esm',write:false,
+    plugins:[{name:'test-rest-binding',setup(b){
+      b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'test-rest-binding',namespace:'test-rest-binding'}));
+      b.onLoad({filter:/.*/,namespace:'test-rest-binding'},()=>({contents:'export const env=new Proxy({}, {get:(_,k)=>globalThis.__ortaTestEnv[k]});',loader:'js'}));
+    }}],
+  });
+  return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
+}
+const restCollection=await bundleRestRoute('app/api/v1/projects/route.ts');
+const restItem=await bundleRestRoute('app/api/v1/projects/[id]/route.ts');
+
+function callRest(method, {token='',id,body,raw,origin='https://orta.test',query='',contentType='application/json'}={}) {
+  const request=new Request('https://orta.test/api/v1/projects'+(id?'/'+encodeURIComponent(id):'')+query,{
+    method,
+    headers:{...(token?{cookie:'orta_session='+token}:{}),...(method!=='GET'?{origin,'Content-Type':contentType}:{} )},
+    ...(raw!==undefined?{body:raw}:body!==undefined?{body:JSON.stringify(body)}:{}),
+  });
+  return id===undefined?restCollection[method](request):restItem[method](request,{params:Promise.resolve({id})});
+}
+
+test('REST projects CRUD returns 201, 200, 200, 204 and 404 with transactional owner membership',async()=>{
+  const f=await apiFixture();
+  const token=f.studentToken;
+  const create=await callRest('POST',{token,body:{...projectData,github_url:'https://github.com/example/project'}});
+  assert.equal(create.status,201);
+  const {project:p}=await create.json();
+  assert.equal(create.headers.get('location'),'/api/v1/projects/'+p.id);
+  assert.equal(p.owner_id,'b');
+  assert.equal(f.db.prepare('SELECT count(*) n FROM members WHERE project_id=? AND user_id=?').get(p.id,'b').n,1);
+  const list=await callRest('GET',{token,query:'?page=1&limit=5'});
+  assert.equal(list.status,200);
+  assert.equal((await list.json()).items[0].id,p.id);
+  const read=await callRest('GET',{token,id:p.id});
+  assert.equal(read.status,200);
+  assert.equal((await read.json()).project.title,projectData.title);
+  const update=await callRest('PUT',{token,id:p.id,body:{...projectData,title:'Updated API project'}});
+  assert.equal(update.status,200);
+  const updated=(await update.json()).project;
+  assert.equal(updated.title,'Updated API project');
+  assert.equal(updated.github_url,'https://github.com/example/project');
+  const deleted=await callRest('DELETE',{token,id:p.id});
+  assert.equal(deleted.status,204);
+  assert.equal(await deleted.text(),'');
+  assert.equal((await callRest('GET',{token,id:p.id})).status,404);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM members WHERE project_id=?').get(p.id).n,0);
+});
+
+test('REST projects rejects malformed JSON, missing fields, forged role and invalid input',async()=>{
+  const f=await apiFixture();
+  for (const raw of ['','{invalid','[]','null']) {
+    const result=await callRest('POST',{token:f.studentToken,raw});
+    assert.equal(result.status,400);
+    assert.equal(typeof (await result.json()).error,'string');
+  }
+  for (const body of [{},{...projectData,capacity:'3'},{...projectData,title:'x'},{...projectData,owner_id:'a'},{...projectData,status:'hidden'}]) {
+    assert.equal((await callRest('POST',{token:f.studentToken,body})).status,400);
+  }
+  assert.equal(f.db.prepare('SELECT count(*) n FROM projects').get().n,0);
+});
+
+test('REST projects returns 401 for anonymous, 403 for pending user and cross-origin mutation',async()=>{
+  const f=await apiFixture();
+  assert.equal((await callRest('GET')).status,401);
+  assert.equal((await callRest('GET',{token:f.pendingToken})).status,403);
+  assert.equal((await callRest('POST',{token:f.studentToken,origin:'https://foreign.invalid',body:projectData})).status,403);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM projects').get().n,0);
+});
+
+test('REST projects prevents ordinary student from updating or deleting another owner project',async()=>{
+  const f=await apiFixture();
+  const p=await f.community.saveProject(f.user('a'),projectData);
+  assert.equal((await callRest('GET',{token:f.studentToken,id:p.id})).status,200);
+  assert.equal((await callRest('PUT',{token:f.studentToken,id:p.id,body:{...projectData,title:'Forbidden modification'}})).status,403);
+  assert.equal((await callRest('DELETE',{token:f.studentToken,id:p.id})).status,403);
+  assert.equal(f.db.prepare('SELECT title FROM projects WHERE id=?').get(p.id).title,projectData.title);
+});
+
+test('REST projects hides moderated records from other users and validates IDs and page bounds',async()=>{
+  const f=await apiFixture();
+  const p=await f.community.saveProject(f.user('a'),projectData);
+  f.db.prepare("UPDATE projects SET status='hidden' WHERE id=?").run(p.id);
+  assert.equal((await callRest('GET',{token:f.studentToken,id:p.id})).status,404);
+  assert.equal((await callRest('GET',{token:f.token,id:p.id})).status,200);
+  const list=await callRest('GET',{token:f.studentToken});
+  assert.equal((await list.json()).total,0);
+  assert.equal((await callRest('GET',{token:f.studentToken,id:'missing-project'})).status,404);
+  assert.equal((await callRest('GET',{token:f.studentToken,id:'bad$id'})).status,400);
+  assert.equal((await callRest('GET',{token:f.studentToken,query:'?page=0&limit=999'})).status,400);
+});
+
+test('REST projects limits request size and content type and excludes credentials from responses',async()=>{
+  const f=await apiFixture();
+  const token=f.studentToken;
+  assert.equal((await callRest('POST',{token,raw:'x'.repeat(17*1024)})).status,413);
+  assert.equal((await callRest('POST',{token,body:projectData,contentType:'text/plain'})).status,415);
+  const response=await callRest('POST',{token,body:projectData});
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.equal(response.headers.get('x-content-type-options'),'nosniff');
+  assert.doesNotMatch(await response.text(),/password|@test\.invalid|orta_session/);
+});
