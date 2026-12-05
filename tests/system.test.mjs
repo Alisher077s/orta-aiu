@@ -661,3 +661,16 @@ test('REST projects limits request size and content type and excludes credential
   assert.equal(response.headers.get('x-content-type-options'),'nosniff');
   assert.doesNotMatch(await response.text(),/password|@test\.invalid|orta_session/);
 });
+
+const healthRoute=await bundleRestRoute('app/api/health/route.ts');
+test('Health route proves database readiness and hides internal errors',async()=>{
+  const f=await apiFixture();
+  const ready=await healthRoute.GET();
+  assert.equal(ready.status,200);
+  assert.equal(ready.headers.get('Cache-Control'),'no-store');
+  assert.deepEqual(await ready.json(),{status:'ok',database:'ready'});
+  f.db.exec('DROP TABLE ai_runs');
+  const failed=await healthRoute.GET();
+  assert.equal(failed.status,503);
+  assert.deepEqual(await failed.json(),{status:'unavailable',database:'unavailable'});
+});

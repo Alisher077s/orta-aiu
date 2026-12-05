@@ -92,12 +92,12 @@ async function waitForReady() {
   console.log('Waiting for local Lab 8 REST API...');
   while (Date.now() < deadline) {
     try {
-      const response = await fetch(base + '/api/v1/projects', {
+      const response = await fetch(base + '/api/health', {
         signal: AbortSignal.timeout(3000),
       });
-      await response.text();
-      if (response.status === 401) {
-        console.log('Lab 8 REST API ready (HTTP 401 for anonymous request).');
+      const data = await response.json();
+      if (response.status === 200 && data.status === 'ok' && data.database === 'ready') {
+        console.log('Lab 8 API and database ready (HTTP 200).');
         return;
       }
     } catch {
