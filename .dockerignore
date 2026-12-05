@@ -22,3 +22,6 @@ ORTA-full-*.sql
 .lab8
 .postman
 postman
+
+**/__pycache__
+.pytest_cache

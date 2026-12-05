@@ -61,3 +61,8 @@ ORTA-full-*.sql
 /.lab8/
 /.postman/
 /postman/
+
+# Python test tooling
+__pycache__/
+.pytest_cache/
+*.py[cod]
