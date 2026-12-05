@@ -106,3 +106,22 @@ def create_project(student, project_payload):
     for project_id in reversed(ids):
         result = student.request("DELETE", f"/api/v1/projects/{project_id}")
         assert result.status_code in (204, 404), f"Test cleanup returned HTTP {result.status_code}"
+
+
+@pytest.fixture
+def anonymous():
+    client = LabClient()
+    try:
+        yield client
+    finally:
+        client.close()
+
+
+@pytest.fixture(scope="session")
+def other_student(login_as):
+    return login_as("other")
+
+
+@pytest.fixture(scope="session")
+def pending_student(login_as):
+    return login_as("pending")
